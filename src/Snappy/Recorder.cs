@@ -20,6 +20,8 @@ public sealed class Recorder : IDisposable
     private readonly HotkeyListener _hotkeys = new();
     private readonly object _gate = new();
     private VideoEngine? _video;
+    // recording every screen: one more engine for each screen besides the main one's (the main one keeps Studio)
+    private readonly List<VideoEngine> _others = new();
     private AudioSource? _desktop;
     private AudioSource? _mic;
     private ProgramAudio? _programs;
@@ -63,6 +65,8 @@ public sealed class Recorder : IDisposable
     public event Action? StatusChanged;
     public event Action<string>? ScreenshotSaved; // file path
     public event Action? MomentMarked;
+    /// <summary>The recorded screen changed by hotkey: the screen now recorded, its number and how many there are.</summary>
+    public event Action<IReadOnlyList<DisplayInfo>, string>? ScreenSwitched;
 
     public Recorder(AppSettings settings)
     {
@@ -75,6 +79,7 @@ public sealed class Recorder : IDisposable
                 case 1: _ = SaveClipAsync(Settings.ShortClipSeconds); break;
                 case 2: TakeScreenshot(); break;
                 case 3: MarkMoment(); break;
+                case 4: SwitchScreen(); break;
             }
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -82,6 +87,7 @@ public sealed class Recorder : IDisposable
     }
 
     public VideoEngine? Video => _video;
+    public IReadOnlyList<VideoEngine> OtherScreens => _others;
     public AudioSource? DesktopAudio => _desktop;
     public AudioSource? MicAudio => _mic;
     public StudioSetup Studio => _studio;
@@ -90,7 +96,7 @@ public sealed class Recorder : IDisposable
 
     public void Start()
     {
-        _hotkeys.SetHotkeys(Settings.SaveClipHotkey, Settings.SaveShortClipHotkey, Settings.ScreenshotHotkey, Settings.MarkMomentHotkey);
+        _hotkeys.SetHotkeys(Settings.SaveClipHotkey, Settings.SaveShortClipHotkey, Settings.ScreenshotHotkey, Settings.MarkMomentHotkey, Settings.SwitchScreenHotkey);
         Encoder = FfmpegArgs.ResolveEncoder(Settings.Encoder, Displays.Resolve(Settings.MonitorDeviceName));
         Log.Info($"Using encoder {Encoder}");
         // On the processor although a graphics card might do it: keep checking, a driver can be late after boot or get
@@ -107,7 +113,7 @@ public sealed class Recorder : IDisposable
         lock (_gate)
         {
             Settings = updated;
-            _hotkeys.SetHotkeys(updated.SaveClipHotkey, updated.SaveShortClipHotkey, updated.ScreenshotHotkey, updated.MarkMomentHotkey);
+            _hotkeys.SetHotkeys(updated.SaveClipHotkey, updated.SaveShortClipHotkey, updated.ScreenshotHotkey, updated.MarkMomentHotkey, updated.SwitchScreenHotkey);
             if (Paused) return;
             if (updated.VideoPipelineKey() != _videoKey)
             {
@@ -213,7 +219,8 @@ public sealed class Recorder : IDisposable
             long[] markers;
             lock (_markers) markers = _markers.ToArray();
             var programs = _programs?.Sources();
-            var result = await Task.Run(() => ClipWriter.SaveAsync(video, _desktop, _mic, programs, Settings, seconds, app, markers));
+            var others = _others.ToList();
+            var result = await Task.Run(() => ClipWriter.SaveAsync(video, _desktop, _mic, programs, Settings, seconds, app, markers, others));
             ClipSaved?.Invoke(result);
             if (result.Success && Settings.StorageLimitEnabled)
             {
@@ -249,6 +256,77 @@ public sealed class Recorder : IDisposable
     }
 
     /// <summary>Remembers this moment. Clips saved later that contain it show a marker on the timeline.</summary>
+    /// <summary>
+    /// The hotkey for the next screen: records the next monitor from now on (left to right, then round again) without
+    /// losing the replay buffer, and remembers it like picking it in Settings would.
+    /// </summary>
+    public void SwitchScreen()
+    {
+        List<DisplayInfo> shown;
+        string label;
+        lock (_gate)
+        {
+            // excluded screens are skipped
+            var all = Displays.Recordable(Settings).OrderBy(d => d.X).ThenBy(d => d.Y).ToList();
+            if (all.Count < 2) return;
+            // the screens left to right, then all of them at once, then round again
+            var choices = all.Select(d => d.DeviceName).Append(AppSettings.AllScreens).ToList();
+            string current = Settings.RecordsAllScreens ? AppSettings.AllScreens : Displays.Resolve(Settings.MonitorDeviceName)?.DeviceName ?? "";
+            int at = choices.IndexOf(current);
+            string next = choices[(at + 1) % choices.Count];
+            Settings.MonitorDeviceName = next;
+            Settings.Save();
+            _videoKey = Settings.VideoPipelineKey();
+            if (!Paused && _video != null) SwitchVideoTo(next, all);
+            if (next == AppSettings.AllScreens) { shown = all; label = "All screens"; }
+            else
+            {
+                int n = all.FindIndex(d => d.DeviceName == next);
+                shown = new List<DisplayInfo> { all[n] };
+                label = $"Screen {n + 1} of {all.Count}";
+            }
+        }
+        Log.Info($"Now recording: {label}");
+        ScreenSwitched?.Invoke(shown, label);
+        StatusChanged?.Invoke();
+    }
+
+    // Keeps whatever is already recording the screens that stay, so their replay buffers carry on: into "all" the other
+    // screens get engines of their own, out of it the one for the chosen screen becomes the main one again.
+    private void SwitchVideoTo(string next, List<DisplayInfo> all)
+    {
+        var engines = new List<VideoEngine> { _video! };
+        engines.AddRange(_others);
+        if (next == AppSettings.AllScreens)
+        {
+            var recorded = new HashSet<string>(engines.Select(e => e.DeviceName), StringComparer.OrdinalIgnoreCase);
+            foreach (var d in all.Where(d => !recorded.Contains(d.DeviceName))) _others.Add(StartScreen(d.DeviceName));
+            return;
+        }
+        var keep = engines.FirstOrDefault(e => string.Equals(e.DeviceName, next, StringComparison.OrdinalIgnoreCase));
+        foreach (var e in engines.Where(e => e != keep)) e.Dispose();
+        _others.Clear();
+        if (keep != null)
+        {
+            _video = keep;
+            return;
+        }
+        _video = new VideoEngine(Settings, Encoder, _liveScene);
+        _video.StateChanged += () => StatusChanged?.Invoke();
+        _video.Start();
+        _video.SwitchDisplay(next);
+    }
+
+    private VideoEngine StartScreen(string deviceName)
+    {
+        var own = Settings.Clone();
+        own.MonitorDeviceName = deviceName;
+        var engine = new VideoEngine(own, Encoder, null);
+        engine.StateChanged += () => StatusChanged?.Invoke();
+        engine.Start();
+        return engine;
+    }
+
     public void MarkMoment()
     {
         long now = Clock.NowHns();
@@ -279,7 +357,7 @@ public sealed class Recorder : IDisposable
             return new RecorderStatus("paused", "Paused", 0, Settings.BufferSeconds, 0, Encoder, saving, desktopName, micName, warnings, _liveScene?.Id ?? "");
 
         double buffered = Math.Min(Clock.HnsToSeconds(v.Ring.SpanHns()), Settings.BufferSeconds);
-        double memMb = (v.Ring.UsedBytes + (_desktop?.Ring.UsedBytes ?? 0) + (_mic?.Ring.UsedBytes ?? 0)
+        double memMb = (v.Ring.UsedBytes + _others.Sum(o => o.Ring.UsedBytes) + (_desktop?.Ring.UsedBytes ?? 0) + (_mic?.Ring.UsedBytes ?? 0)
             + (_programs?.UsedBytes ?? 0)) / (1024.0 * 1024);
 
         var (state, text) = v.State switch
@@ -304,12 +382,20 @@ public sealed class Recorder : IDisposable
         _video = new VideoEngine(Settings, Encoder, _liveScene);
         _video.StateChanged += () => StatusChanged?.Invoke();
         _video.Start();
+        if (Settings.RecordsAllScreens)
+        {
+            // the main engine takes the main screen ("*" resolves to it); every other screen gets its own
+            var main = Displays.ResolveFor(Settings);
+            foreach (var d in Displays.Recordable(Settings).Where(d => d.DeviceName != main?.DeviceName)) _others.Add(StartScreen(d.DeviceName));
+        }
     }
 
     private void StopVideo()
     {
         _video?.Dispose();
         _video = null;
+        foreach (var e in _others) e.Dispose();
+        _others.Clear();
     }
 
     private void StartAudio()
@@ -357,12 +443,17 @@ public sealed class Recorder : IDisposable
         _programs = null;
     }
 
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
         _video?.RequestRestart("display configuration changed");
+        foreach (var v in _others.ToList()) v.RequestRestart("display configuration changed");
+    }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume) _video?.RequestRestart("resumed from sleep");
+        if (e.Mode != PowerModes.Resume) return;
+        _video?.RequestRestart("resumed from sleep");
+        foreach (var v in _others.ToList()) v.RequestRestart("resumed from sleep");
     }
 
     public void Dispose()

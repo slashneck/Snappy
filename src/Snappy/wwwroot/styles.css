@@ -644,3 +644,27 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 @keyframes modal-out { to { opacity: 0; scale: .97; translate: 0 4px; } }
 @keyframes modal-fade { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .modal-backdrop .modal, .modal-backdrop.closing, .modal-backdrop.closing .modal { animation-duration: .01s; } }
+
+/* Settings, Video: the screens, laid out like the desktop; click one to leave it out */
+.screen-map { position: relative; }
+.screen-box { position: absolute; display: grid; place-content: center; justify-items: center; gap: 2px; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--surface-3); box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--text); font: 700 15px/1 var(--font-display); transition: background .15s, box-shadow .15s; }
+.screen-box span { font: 600 9.5px/1 var(--font); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.screen-box:hover { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.screen-box.main { box-shadow: inset 0 0 0 2px var(--text); }
+.screen-box.off { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, .05) 6px 9px); color: var(--text-3); box-shadow: inset 0 0 0 1.5px var(--line); }
+
+/* the editor's crop tab, for a clip of every screen: pick one to keep only it */
+.crop-screens { display: flex; align-items: center; gap: 8px; margin-right: 14px; }
+.crop-screens .screen-box b { font-size: 11px; }
+.crop-all { padding: 5px 10px; border: 0; border-radius: 6px; background: var(--surface-3); color: var(--text-2); font: 600 12px/1 var(--font); cursor: pointer; }
+.crop-all.active { background: var(--text); color: #0a0a0a; }
+
+/* the editor's button: like Studio and Settings, one row above them, full width */
+.editor-btn { justify-content: center; margin-bottom: -4px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.editor-btn .nav-label { flex: none; }
+.editor-btn svg { color: var(--text-2); }
+
+/* the editor is early access, and says so */
+.ea-pill { flex: none; padding: 2px 6px; border-radius: 99px; background: rgba(255, 196, 61, .14); box-shadow: inset 0 0 0 1px rgba(255, 196, 61, .35); color: #ffc43d; font: 700 9.5px/1.3 var(--font); letter-spacing: .02em; white-space: nowrap; }
+.ea-pill.big { display: inline-block; margin-left: 8px; padding: 3px 9px; font-size: 11px; vertical-align: middle; }

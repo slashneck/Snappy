@@ -46,7 +46,7 @@ public sealed class ThumbnailCache
             foreach (string a in new[]
                      {
                          "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe",
-                         "-ss", at, "-i", video, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", "-y", tmp,
+                         "-ss", at, "-i", video, "-frames:v", "1", "-vf", "scale='if(gt(a,16/9),-2,480)':'if(gt(a,16/9),270,-2)'", "-q:v", "4", "-y", tmp,
                      })
                 psi.ArgumentList.Add(a);
 

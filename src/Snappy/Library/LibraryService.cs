@@ -7,7 +7,7 @@ namespace Snappy.Library;
 
 public sealed record ClipDto(string Id, string Title, string Folder, string FileName, long Size, double Duration,
     int Width, int Height, DateTime Created, string VideoUrl, string? ThumbUrl, bool Favorite, double[] Markers, string? Source,
-    string? Location, bool DeletesForGood);
+    string? Location, bool DeletesForGood, ClipScreen[]? Screens = null);
 
 /// <summary>An extra clips folder from Settings, e.g. on a USB stick, and whether it can be reached right now.</summary>
 public sealed record LocationDto(int Index, string Path, string Label, bool Connected, int Count, long Size, long Free);
@@ -104,6 +104,9 @@ public sealed class LibraryService : IDisposable
         }
     }
 
+    /// <summary>The editor's projects folder: what's in it (imported videos too) is never a clip.</summary>
+    public static bool IsProjects(string folderName) => folderName.Equals(ProjectStore.FolderName, StringComparison.OrdinalIgnoreCase);
+
     public static long FreeOn(string path)
     {
         try { return new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(path))!).AvailableFreeSpace; }
@@ -117,7 +120,7 @@ public sealed class LibraryService : IDisposable
         foreach (var f in ListVideos(Root)) list.Add((f.Name, f.Length));
         foreach (var dir in new DirectoryInfo(Root).EnumerateDirectories())
         {
-            if (dir.Name.StartsWith('.') || (dir.Attributes & FileAttributes.Hidden) != 0) continue;
+            if (dir.Name.StartsWith('.') || (dir.Attributes & FileAttributes.Hidden) != 0 || IsProjects(dir.Name)) continue;
             foreach (var f in ListVideos(dir.FullName)) list.Add(($"{dir.Name}/{f.Name}", f.Length));
         }
         return list;
@@ -155,7 +158,7 @@ public sealed class LibraryService : IDisposable
                 foreach (var file in ListVideos(basePath)) clips.Add(ToDto(file, "", index, basePath));
                 foreach (var dir in new DirectoryInfo(basePath).EnumerateDirectories())
                 {
-                    if (dir.Name.StartsWith('.') || (dir.Attributes & FileAttributes.Hidden) != 0) continue;
+                    if (dir.Name.StartsWith('.') || (dir.Attributes & FileAttributes.Hidden) != 0 || IsProjects(dir.Name)) continue;
                     if (index >= 0 && dir.Name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)) continue;
                     var inFolder = ListVideos(dir.FullName).Select(f => ToDto(f, dir.Name, index, basePath)).ToList();
                     clips.AddRange(inFolder);
@@ -210,7 +213,8 @@ public sealed class LibraryService : IDisposable
         return new ClipDto(id, Path.GetFileNameWithoutExtension(f.Name), folder, f.Name, f.Length, meta.Duration,
             meta.Width, meta.Height, f.CreationTimeUtc < f.LastWriteTimeUtc ? f.CreationTimeUtc : f.LastWriteTimeUtc,
             videoUrl, thumb, clipMeta?.Favorite ?? false, clipMeta?.Markers.ToArray() ?? Array.Empty<double>(), clipMeta?.Source,
-            index < 0 ? null : LabelFor(basePath), index >= 0 && DeletesForGood(basePath));
+            index < 0 ? null : LabelFor(basePath), index >= 0 && DeletesForGood(basePath),
+            clipMeta?.Screens is { Count: > 0 } screens ? screens.ToArray() : null);
     }
 
     /// <summary>Maps a clip id from the UI to a real path, refusing anything outside the library.</summary>

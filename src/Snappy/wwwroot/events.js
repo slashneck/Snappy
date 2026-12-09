@@ -502,6 +502,9 @@
     popupKey = key;
     try {
       if ((await snappy.call('overlay.outfitKey')) === key) return;
+      // (after she's had her say about the new outfit: drawing the pop-up's pictures is work, and it can wait)
+      await new Promise((res) => setTimeout(res, 2500));
+      if (popupKey !== key) return;
       // (a skin rendered somewhere else brings its strips ready made)
       const sheets = markup ? await (o.strips ? Mascot.pictureStrips(o.strips) : Mascot.overlayStrips(markup)) : null;
       if (popupKey === key) await snappy.call('overlay.outfit', { key, until, voice, style, sheets });
@@ -763,28 +766,80 @@
   const opens = Number(store.get('snappy.opens') || 0) + 1;
   store.set('snappy.opens', String(opens));
 
+  // Every so often (days apart, as before) she finds an adventure. Nothing starts by itself any more: an envelope shows
+  // up by her name, and it waits there until someone has the time to click it.
   setInterval(() => {
-    if (usedMs < SETTLE || !allowed() || !calm()) return;
-    const idle = Date.now() - lastInput;
-    if (idle < 8000 || idle > 180000 || Math.random() > 0.02) return;
+    if (usedMs < SETTLE || !allowed() || offered()) return;
+    if (Math.random() > 0.05) return;
     const pool = [...defs.values()].filter((d) => d.run && d.weight && !d.arcade && (!d.after || d.after.every(has)) && (!d.when || d.when()));
     const fresh = pool.filter((d) => !has(d.id));
     const from = fresh.length ? fresh : Math.random() < 0.25 ? pool.filter((d) => d.tier !== 'game') : [];
     let roll = Math.random() * from.reduce((n, d) => n + d.weight, 0);
     const pick = from.find((d) => (roll -= d.weight) < 0);
-    if (pick?.invite) invite(pick);
-    else if (pick) play(pick.id);
+    if (pick) {
+      store.set('snappy.events.next', String(Date.now() + MIN_GAP + Math.random() * EXTRA_GAP));
+      playedThisSession = true;
+      offer({ id: pick.id });
+    }
   }, 30000);
 
-  // Some games are better asked about than started. Asking counts as her surprise for the next few days.
-  function invite(def) {
-    store.set('snappy.events.next', String(Date.now() + MIN_GAP + Math.random() * EXTRA_GAP));
-    playedThisSession = true;
-    Speech.say(def.invite, {
-      kind: 'news', key: 'invite',
-      actions: [{ label: 'Play', fn: () => play(def.id) }, { label: 'Not now', fn: () => Speech.say('{wink}Okay! {pause}Some other time.', { kind: 'news' }) }],
+  // ---------------------------------------------------------------------------
+  // The envelope: an adventure she's offering. offer({ id, text, start }) puts it by her name (one at a time; a special
+  // day's one replaces a plain one), and clicking it has her ask; start is how it begins (play(id) by default).
+  // One for a plain event is remembered until it's been played, also across restarts.
+  // ---------------------------------------------------------------------------
+  let pending = null;
+  const offered = () => !!pending;
+  function offer({ id, text = null, start = null, keep = true }) {
+    const def = defs.get(id);
+    if (!def || !Events.enabled) return;
+    pending = { id, text: text || def.invite || '{shine}I found an adventure! {pause}{joy}Want to come along?', start: start || (() => play(id)) };
+    if (keep) store.set('snappy.events.offer', id);
+    envelope();
+  }
+  // closed with the x, it leaves you alone until the app starts again (the offer itself stays)
+  let hushed = false;
+  function envelope() {
+    let el = document.querySelector('.adv-badge');
+    if (!pending || hushed) { el?.classList.add('out'); setTimeout(() => el?.remove(), 300); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.className = 'adv-badge';
+    el.setAttribute('role', 'button');
+    el.title = 'Snappy found an adventure';
+    el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="2.2"/><path d="m4 7 8 6.2L20 7"/></svg><i></i>'
+      + '<span class="adv-text"><b>An adventure is waiting</b><small>Snappy found something</small></span>'
+      + '<button class="adv-close" title="Not now">×</button>';
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('.adv-close')) { hushed = true; envelope(); return; }
+      ask();
+    });
+    // a notice in the bottom right corner of the app
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('in'));
+  }
+  function ask() {
+    if (!pending || current) return;
+    const go = () => {
+      const p = pending;
+      pending = null;
+      store.set('snappy.events.offer', '');
+      envelope();
+      p?.start();
+    };
+    // (without her voice there's nobody to ask: it just starts)
+    if (!Speech.enabled) { go(); return; }
+    Speech.say(pending.text, {
+      kind: 'news', key: 'invite', force: true, interrupt: true,
+      actions: [{ label: "Let's go", fn: go }, { label: 'Later', fn: () => Speech.say('{wink}Okay! {pause}It will be right here.', { kind: 'news' }) }],
     });
   }
+  // one offered before the app was closed is still there
+  setTimeout(() => {
+    const id = store.get('snappy.events.offer');
+    if (id && defs.get(id) && !has(id) && !pending) offer({ id });
+  }, 4000)
 
   // Nothing playing, nobody talking: she's back to her plain self, whatever was left over.
   setInterval(() => {
@@ -864,6 +919,8 @@
     // an event that isn't due yet, or isn't allowed right now, doesn't start
     ready: (id) => allowed() && !has(id) && calm(),
     get running() { return current?.id || null; },
+    offer,
+    get offered() { return pending?.id || null; },
     SKIP,
   };
 })();

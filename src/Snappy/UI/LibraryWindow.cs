@@ -67,6 +67,7 @@ public sealed class LibraryWindow : Form
         _updates = updates;
         _applySettings = applySettings;
         _library = new LibraryService(recorder.Settings.ClipsFolder, recorder.Settings.ExtraClipFolders);
+        _projects = new ProjectStore(() => _library.Root);
 
         Text = "Snappy";
         if (icon != null) Icon = icon;
@@ -464,6 +465,10 @@ public sealed class LibraryWindow : Form
             case "storage.usage":
                 return await Task.Run(() => StorageLimiter.FolderSize(_library.Root));
 #if DEBUG
+            case "dev.switchScreen":
+                // the switch-screen hotkey, pressed from the dev tools
+                await Task.Run(() => _recorder.SwitchScreen());
+                return _recorder.Settings.MonitorDeviceName;
             case "dev.popup":
             {
                 // plays the corner pop-up right away, as if a clip were being saved from a game
@@ -906,6 +911,66 @@ public sealed class LibraryWindow : Form
                 using var dlg = new FolderBrowserDialog { InitialDirectory = _recorder.Settings.ClipsFolder, UseDescriptionForTitle = true, Description = "Where should Snappy save clips?" };
                 return dlg.ShowDialog(this) == DialogResult.OK ? dlg.SelectedPath : null;
             }
+            // ----- the editor's projects
+            case "project.list":
+                return await Task.Run(() => _projects.List());
+            case "project.create":
+                return await Task.Run(() => _projects.Create(Str("name")));
+            case "project.load":
+                return await Task.Run(() => _projects.Load(Str("id")));
+            case "project.save":
+                await Task.Run(() => _projects.Save(Str("id"), Str("json")));
+                return true;
+            case "project.rename":
+                return await Task.Run(() => _projects.Rename(Str("id"), Str("name")));
+            case "project.delete":
+                await Task.Run(() => _projects.Delete(Str("id")));
+                return true;
+            case "project.reveal":
+                ShellOps.ShowInExplorer(Path.Combine(_projects.Root, Path.GetFileName(Str("id"))));
+                return true;
+            case "project.import":
+            {
+                // copies, never moves: the person's own files stay where they were
+                using var dlg = new OpenFileDialog
+                {
+                    Title = "Add videos, pictures, GIFs or music", Multiselect = true,
+                    Filter = "Videos, pictures, GIFs and music|*.mp4;*.mov;*.mkv;*.webm;*.avi;*.m4v;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.mp3;*.wav;*.ogg;*.m4a;*.flac;*.aac;*.opus",
+                };
+                if (dlg.ShowDialog(this) != DialogResult.OK) return Array.Empty<ProjectMedia>();
+                return await _projects.ImportAsync(Str("id"), dlg.FileNames);
+            }
+            case "project.madeWith":
+                return await _projects.AddMadeWithAsync(Str("id"), Str("name"), Convert.FromBase64String(Str("data")));
+            case "project.export":
+            {
+                // the clips the project uses are found by their library id; imported media in the project's folder
+                string id = Str("id");
+                var project = JsonNode.Parse(Str("json")) ?? throw new InvalidOperationException("Invalid project");
+                string? PathOf(JsonNode m)
+                {
+                    string src = (string?)m["src"] ?? "";
+                    if (src.StartsWith("file:", StringComparison.Ordinal)) { string f = _projects.MediaPath(id, src[5..]); return File.Exists(f) ? f : null; }
+                    if (src.StartsWith("clip:", StringComparison.Ordinal)) { try { string f = _library.ResolvePath(src[5..]); return File.Exists(f) ? f : null; } catch { return null; } }
+                    return null;
+                }
+                string folder = Directory.CreateDirectory(Path.Combine(_library.Root, "Videos")).FullName;
+                string name = string.Concat(((string?)project["name"] ?? "Video").Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
+                string outPath = Path.Combine(folder, $"{name} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.mp4");
+                _projectExport?.Cancel();
+                _projectExport = new CancellationTokenSource();
+                var token = CancellationTokenSource.CreateLinkedTokenSource(_projectExport.Token, _closing.Token).Token;
+                var progress = new Progress<double>(v => PostEvent("projectExportProgress", new { progress = v }));
+                try
+                {
+                    string done = await Task.Run(() => ProjectExporter.ExportAsync(project, PathOf, (int)Num("size"), Str("quality"), _recorder.Encoder, outPath, progress, token));
+                    return _library.RelativeId(done);
+                }
+                catch (OperationCanceledException) { throw new InvalidOperationException("Canceled"); }
+            }
+            case "project.exportCancel":
+                _projectExport?.Cancel();
+                return true;
             case "app.openLog":
                 ShellOps.ShowInExplorer(Log.FilePath);
                 return true;
@@ -922,6 +987,9 @@ public sealed class LibraryWindow : Form
         string output = await Task.Run(() => EditExporter.ExportAsync(path, spec, _recorder.Encoder, progress, _closing.Token));
         return _library.RelativeId(output);
     }
+
+    private CancellationTokenSource? _projectExport;
+    private readonly ProjectStore _projects;
 
     private bool _fullscreen;
     private FormWindowState _restoreState;

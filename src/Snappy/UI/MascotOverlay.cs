@@ -278,6 +278,14 @@ internal sealed class MascotOverlay : Form
             float herScale = (float)(pop * (1 - 0.6 * herOut));
             int herAlpha = (int)(255 * fade * (1 - herOut));
             float runX = 0, lift = 0, squashX = 1, squashY = 1;
+            // once a one-shot animation (saved, or not) is over, she breathes on her last frame instead of freezing
+            long overFor = now - _stripStart - info.Frames * 1000L / info.Fps;
+            if (run <= 0 && _strip != "working" && overFor > 0 && !Still)
+            {
+                double b = Math.Sin(overFor / 1000.0 * Math.PI * 1.4) * Math.Min(1, overFor / 250.0);
+                squashY = (float)(1 + 0.03 * b);
+                squashX = (float)(1 - 0.018 * b);
+            }
             if (run > 0)
             {
                 // a little crouch first, then three hops that speed up as she goes

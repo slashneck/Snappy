@@ -156,6 +156,16 @@ public sealed class VideoEngine : IDisposable
         _wake.Set();
     }
 
+    /// <summary>Records another screen from now on. The replay buffer is kept, so a clip can reach back across the switch.</summary>
+    /// <summary>The screen this engine is set to record (as picked, "*" for the main one of all screens).</summary>
+    public string DeviceName => Display?.DeviceName ?? _settings.MonitorDeviceName;
+
+    public void SwitchDisplay(string deviceName)
+    {
+        _settings.MonitorDeviceName = deviceName;
+        RequestRestart("switching screen");
+    }
+
     /// <summary>Restarts FFmpeg with new Studio layers. The replay buffer is kept.</summary>
     public void SetStudio(StudioScene? scene)
     {
@@ -259,7 +269,7 @@ public sealed class VideoEngine : IDisposable
     private void RunOnce()
     {
         SetState(VideoEngineState.Starting);
-        Display = Displays.Resolve(_settings.MonitorDeviceName)
+        Display = Displays.ResolveFor(_settings)
                   ?? throw new InvalidOperationException("No monitor found to capture");
         string modesFor = $"{Display.AdapterIndex}|{Display.VendorId}";
         if (modesFor != _modesFor)

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Snappy.Core;
 
 namespace Snappy.Video;
 
@@ -104,6 +105,23 @@ public static unsafe class Displays
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(Point point, uint flags);
+
+    /// <summary>The screens Snappy may record: every screen but the excluded ones (all of them if that would leave none).</summary>
+    public static List<DisplayInfo> Recordable(AppSettings s)
+    {
+        var all = Enumerate();
+        var allowed = all.Where(d => !s.Excludes(d.DeviceName)).ToList();
+        return allowed.Count > 0 ? allowed : all;
+    }
+
+    /// <summary>The screen an engine records for these settings. For "all screens" that's the main one of the screens
+    /// it may record: the primary screen, or the first allowed one if the primary is excluded.</summary>
+    public static DisplayInfo? ResolveFor(AppSettings s)
+    {
+        if (!s.RecordsAllScreens) return Resolve(s.MonitorDeviceName);
+        var allowed = Recordable(s);
+        return allowed.FirstOrDefault(d => d.IsPrimary) ?? allowed.FirstOrDefault();
+    }
 
     public static DisplayInfo? Resolve(string deviceName)
     {

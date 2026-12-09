@@ -589,6 +589,8 @@
       canvas.height = Math.ceil(frames / COLS) * CELL;
       const g = canvas.getContext('2d');
       for (let i = 0; i < frames; i++) {
+        // a breath between frames, so the app (and her, talking) never stalls while these are drawn
+        await new Promise((res) => setTimeout(res, 0));
         for (const a of host.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (i * 1000) / FPS; }
         const img = new Image();
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(bake(host.querySelector('svg')))}`;
@@ -605,6 +607,28 @@
     const out = {};
     for (const [name, [mood, frames]] of Object.entries(STRIPS)) out[name] = await strip(markup, mood, frames);
     return out;
+  }
+  // Her plain self with these eyes (open, sleep, happy...) as a picture of size px, for the editor's "Made with Snappy"
+  async function portrait(eyes = 'open', size = 512) {
+    const host = document.createElement('div');
+    host.className = 'mascot frozen';
+    host.dataset.eyes = eyes;
+    Object.assign(host.style, { position: 'fixed', left: '-4000px', top: '0', width: `${CELL}px`, height: `${CELL}px`, pointerEvents: 'none' });
+    host.innerHTML = svg();
+    document.body.appendChild(host);
+    try {
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      for (const an of host.getAnimations({ subtree: true })) { an.pause(); an.currentTime = 0; }
+      const doc = new DOMParser().parseFromString(bake(host.querySelector('svg')), 'image/svg+xml');
+      doc.documentElement.setAttribute('width', size);
+      doc.documentElement.setAttribute('height', size);
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(doc))}`;
+      await img.decode();
+      return img;
+    } finally {
+      host.remove();
+    }
   }
   // A still picture of her (not a live copy: she doesn't blink, look round or react), in an outfit: the wardrobe's racks
   function picture(el, markup) {
@@ -631,7 +655,7 @@
   }
 
   window.Mascot = {
-    mount, setBase, hold, release, flash, face, talking, hop, freeze, still: setStill, act, dress, solo, goHome, swap, gaze, reset, fidget, overlayStrips, pictureStrips, picture,
+    mount, setBase, hold, release, flash, face, talking, hop, freeze, still: setStill, act, dress, solo, goHome, swap, gaze, reset, fidget, overlayStrips, pictureStrips, picture, portrait,
     // a copy with a face of her own, and who's talking among those (null: the usual Snappy)
     own(el) { if (el) el._own = true; },
     speaker(el) { speaker = el?._own ? el : null; },

@@ -18,6 +18,42 @@
   // then has the exchange in `talk` with her (['p' or 's', line] each), or its usual one.
   // Achievements are never named here: there are some to find, that's all.
   const NOTES = {
+    '1.7.0': {
+      title: 'The editor update. Early access.',
+      intro: ["{shine}Big news first: {pause}I'm officially on Patchbay! {pause}{joy}And I got my own little explainer video!", '{smug}A star is born. {pause}{wink}Now, the patch notes.'],
+      sections: [
+        { name: 'New', kind: 'new', items: [
+          { text: 'An editor. The button above Studio and Settings. Your clips and your own videos, pictures, GIFs and music on one timeline, cut them, move them anywhere, put text on top and export one video. It is early access: brand new and still being built.', say: '{shine}I am a video editor now. {pause}{worried}An early one.' },
+          { text: 'Presets for the fast stuff: transitions, effects, slow-mo, memes and titles, one click each.', say: '{joy}Zoom punch. {pause}You will use zoom punch.', gag: 'twirl' },
+          { text: 'A second video track for things on top, a lane for each clip\'s own sound, and a cut tool.', by: 'program', talk: [
+            ['p', 'Press C to cut. Press V to stop cutting.'],
+            ['s', '{worried}What if I press C on accident?'],
+            ['p', 'Then you cut something on accident.'],
+          ] },
+          { text: 'An optional Made with Snappy intro and outro for your videos. Two seconds, very cute, all me.', say: '{love}I blink in it. {pause}Twice.' },
+          { text: 'Record every screen at once, side by side like your desktop. In the trim and crop tab, one click picks the screen you want.', say: '{shock}All of them?! {pause}{joy}All of them.' },
+          { text: 'A hotkey to switch screens while recording, with a little flash on the new one. Set it in Settings, Hotkeys: it starts empty.' },
+        ] },
+        { name: 'Better', kind: 'better', items: [
+          { text: 'Adventures never start by themselves any more. When I find one, a note waits in the bottom corner. Click it if you want to come along, close it and I leave you alone until the next start.', say: '{happy}Only when you want. {pause}{wink}Promise.' },
+          { text: 'Screens can be left out of all-screens recordings in Settings: click one on the little map.' },
+        ] },
+        { name: 'Fixed', kind: 'fixed', items: [
+          { text: 'Changing outfits froze the app for a moment, and I kept talking right through it.', say: '{flat}Very awkward.' },
+          { text: 'The corner pop-up sometimes got stuck on its last frame after a clip saved. It breathes now.' },
+        ] },
+        { name: 'Known issues', kind: 'known', items: [
+          { text: 'The editor is early access. Things are missing, and some may break.', by: 'program', talk: [
+            ['p', 'Early access means it works. Mostly.'],
+            ['s', '{worried}Mostly?'],
+            ['p', 'Mostly.'],
+          ] },
+          { text: 'Clips recorded in HEVC show black in the editor preview. They export fine.' },
+          { text: 'Subtitles are not here yet. They are coming, as an optional download.', say: '{smug}Patience.' },
+        ] },
+      ],
+      outro: ['{happy}That is everything!', '{joy}Go make something. {pause}{wink}Zoom punch.'],
+    },
     '1.6.0': {
       title: 'The wardrobe update. And a show.',
       intro: ['{shine}Patch notes! {pause}{joy}I got a WARDROBE!', '{smug}And a few other things. Mostly the wardrobe.'],

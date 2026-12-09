@@ -59,8 +59,9 @@
   function due() {
     const d = day();
     if (!d || !Speech.enabled || told(d)) return null;
-    // still due by the time it's its turn (it may have been played some other way in the meantime)
-    return () => (told(d) ? false : Events.play(d.id));
+    // still due by the time it's its turn (it may have been played some other way in the meantime); it waits in the
+    // envelope by her name, like any adventure
+    return () => (told(d) ? false : Events.offer({ id: d.id, text: "{joy}It's a special day! {pause}{shine}Want to see what I made?", keep: false }));
   }
 
   // ---------------------------------------------------------------------------

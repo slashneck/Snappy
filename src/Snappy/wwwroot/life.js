@@ -384,7 +384,7 @@
       return true;
     }
     if (Number(localStorage.getItem('snappy.opens') || 0) >= 6 && Events.ready('hide') && Math.random() < 0.15) {
-      setTimeout(() => Events.calm() && Events.play('hide'), 1200);
+      setTimeout(() => Events.offer({ id: 'hide', text: "{smug}Let's play hide and seek. {pause}{wink}You count.", keep: false }), 1200);
       return true;
     }
     return false;

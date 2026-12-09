@@ -66,6 +66,7 @@ public sealed class TrayApp : ApplicationContext
         _recorder.ClipSaved += result => Post(() => OnClipSaved(result));
         _recorder.ScreenshotSaved += path => Post(() => OnScreenshotSaved(path));
         _recorder.MomentMarked += () => Post(OnMomentMarked);
+        _recorder.ScreenSwitched += (screens, label) => Post(() => OnScreenSwitched(screens, label));
         _recorder.Start();
         _updates = new UpdateService(() => _recorder.Settings, () => _recorder.SavesInProgress > 0, () => Post(ExitThread));
 
@@ -180,6 +181,21 @@ public sealed class TrayApp : ApplicationContext
     {
         if (_recorder.Settings.PlaySoundOnSave) Audio.SnappySounds.Snap(_recorder.Settings.SoundVolumePercent);
         if (OverlayWanted()) TryOverlay(true, OverlayOutfit.Style?.Screenshot ?? "Snap! Screenshot saved", Path.GetFileName(Path.GetDirectoryName(path)) ?? "");
+    }
+
+    // the screen that's recorded now, shown on that screen (a newer switch replaces one still showing)
+    private readonly List<ScreenFlash> _flashes = new();
+    private void OnScreenSwitched(IReadOnlyList<Video.DisplayInfo> screens, string label)
+    {
+        foreach (var f in _flashes) f.Dispose();
+        _flashes.Clear();
+        foreach (var screen in screens)
+        {
+            var flash = new ScreenFlash(screen, label);
+            flash.Finished += () => { _flashes.Remove(flash); flash.Dispose(); };
+            _flashes.Add(flash);
+            flash.Show();
+        }
     }
 
     private void OnMomentMarked()

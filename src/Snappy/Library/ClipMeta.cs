@@ -14,7 +14,20 @@ public sealed class ClipMetaData
     /// <summary>The app an imported clip came from (NVIDIA, Medal...), empty for Snappy's own clips.</summary>
     public string? Source { get; set; }
 
-    public bool IsEmpty => !Favorite && Markers.Count == 0 && string.IsNullOrEmpty(Source);
+    /// <summary>A clip of every screen: where each screen is in the picture, in its pixels (the editor's "focus one screen").</summary>
+    public List<ClipScreen> Screens { get; set; } = new();
+
+    public bool IsEmpty => !Favorite && Markers.Count == 0 && string.IsNullOrEmpty(Source) && Screens.Count == 0;
+}
+
+public sealed class ClipScreen
+{
+    public string Name { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int W { get; set; }
+    public int H { get; set; }
+    public bool Primary { get; set; }
 }
 
 /// <summary>

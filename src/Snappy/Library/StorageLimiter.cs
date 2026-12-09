@@ -16,8 +16,11 @@ public static class StorageLimiter
         var removed = new List<string>();
         if (!Directory.Exists(root) || limitBytes <= 0) return removed;
 
+        // (the editor's projects are never cleaned up: what's imported into them is the person's own media)
+        string projects = Path.Combine(root, ProjectStore.FolderName) + Path.DirectorySeparatorChar;
         var clips = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(f => Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => !f.StartsWith(projects, StringComparison.OrdinalIgnoreCase))
             .Select(f => new FileInfo(f))
             .Where(f => (f.Attributes & FileAttributes.Hidden) == 0)
             .ToList();
@@ -48,8 +51,10 @@ public static class StorageLimiter
     public static long FolderSize(string root)
     {
         if (!Directory.Exists(root)) return 0;
+        string projects = Path.Combine(root, ProjectStore.FolderName) + Path.DirectorySeparatorChar;
         return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(f => Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => !f.StartsWith(projects, StringComparison.OrdinalIgnoreCase))
             .Sum(f => new FileInfo(f).Length);
     }
 }

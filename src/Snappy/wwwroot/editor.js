@@ -78,6 +78,9 @@ const Editor = (() => {
     return { left: (s.width - w) / 2, top: (s.height - h) / 2, width: w, height: h, scale, vw, vh };
   }
 
+  // the player's size changes (the window, the panes under it): everything drawn over the video follows
+  new ResizeObserver(() => layoutLayers()).observe(stage);
+
   function layoutLayers() {
     if (!ed.clip) return;
     const r = videoRect();
@@ -479,16 +482,38 @@ const Editor = (() => {
     renderCropBox();
   }
 
+  // A clip of every screen: its screens as a little map, click one to keep only that screen (a crop to exactly it)
+  const clipScreens = () => [...(state.current?.screens || [])].sort((a, b) => a.x - b.x || a.y - b.y);
+  const onScreen = (c, s) => c && Math.abs(c.x - s.x) < 2 && Math.abs(c.y - s.y) < 2 && Math.abs(c.w - s.w) < 2 && Math.abs(c.h - s.h) < 2;
+  function screenPicker() {
+    const screens = clipScreens();
+    if (screens.length < 2) return '';
+    const f = frame();
+    const k = Math.min(150 / f.w, 30 / f.h);
+    return `<div class="crop-screens"><span class="hint">Screen</span>
+      <button class="crop-all${ed.crop ? '' : ' active'}" data-screen-all>All</button>
+      <div class="screen-map" style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px">${screens.map((s, i) => `
+        <button class="screen-box${onScreen(ed.crop, s) ? ' main' : ''}" data-screen-pick="${i}" title="Only ${esc(s.name)}"
+          style="left:${Math.round(s.x * k)}px;top:${Math.round(s.y * k)}px;width:${Math.max(8, Math.round(s.w * k) - 3)}px;height:${Math.max(8, Math.round(s.h * k) - 3)}px"><b>${i + 1}</b></button>`).join('')}</div></div>`;
+  }
+  function pickScreen(i) {
+    const s = clipScreens()[i];
+    if (!s) return;
+    ed.aspect = 'free';
+    commitCrop({ x: s.x, y: s.y, w: s.w, h: s.h });
+    setCropApplied(true);
+  }
+
   function renderCropPane() {
     if (ed.cropApplied) {
-      $('#cropPane').innerHTML = `
+      $('#cropPane').innerHTML = `${screenPicker()}
         <span class="hint">Showing the cropped picture (${sizeText(currentCrop())}). Nothing changes on disk until you replace the clip or save it as a new one.</span>
         <div class="spacer"></div>
         <button class="btn ghost sm" data-crop-edit>Edit crop</button>
         <button class="link-btn" data-crop-reset>Reset crop</button>`;
       return;
     }
-    $('#cropPane').innerHTML = `
+    $('#cropPane').innerHTML = `${screenPicker()}
       <div class="segmented" id="aspectPicker">${Object.keys(ASPECTS).map((a) => `<button data-aspect="${a}" class="${ed.aspect === a ? 'active' : ''}">${a === 'free' ? 'Free' : a}</button>`).join('')}</div>
       <span class="hint">${sizeText(currentCrop())}</span>
       <div class="spacer"></div>
@@ -516,8 +541,9 @@ const Editor = (() => {
 
   function setCropApplied(on) {
     ed.cropApplied = on && !!ed.crop;
-    showCropped();
+    // (the pane first: what it says changes its height, and with it the player's, which the cropped view is fitted to)
     renderCropPane();
+    showCropped();
     if (!ed.cropApplied) renderCropBox();
     renderTabs();
   }
@@ -598,9 +624,11 @@ const Editor = (() => {
     $('#cropPane').addEventListener('click', (e) => {
       const a = e.target.closest('[data-aspect]');
       if (a) { setAspect(a.dataset.aspect); return; }
+      const pick = e.target.closest('[data-screen-pick]');
+      if (pick) { pickScreen(Number(pick.dataset.screenPick)); return; }
       if (e.target.closest('[data-crop-apply]')) { setCropApplied(true); return; }
       if (e.target.closest('[data-crop-edit]')) { setCropApplied(false); return; }
-      if (e.target.closest('[data-crop-reset]')) {
+      if (e.target.closest('[data-crop-reset], [data-screen-all]')) {
         ed.crop = null;
         ed.aspect = 'free';
         setCropApplied(false);

@@ -24,7 +24,12 @@ public sealed class AppSettings
     public List<string> ExtraClipFolders { get; set; } = new(); // e.g. on a USB stick; shown whenever they're connected
 
     // Video
-    public string MonitorDeviceName { get; set; } = ""; // e.g. \\.\DISPLAY1; empty = primary monitor
+    public string MonitorDeviceName { get; set; } = ""; // e.g. \\.\DISPLAY1; empty = primary monitor; "*" = every screen
+    public const string AllScreens = "*";
+    /// <summary>Screens never recorded: left out of "all screens" and skipped by the switch-screen hotkey.</summary>
+    public List<string> ExcludedScreens { get; set; } = new();
+    public bool Excludes(string deviceName) => ExcludedScreens.Contains(deviceName, StringComparer.OrdinalIgnoreCase);
+    public bool RecordsAllScreens => MonitorDeviceName == AllScreens;
     public int Fps { get; set; } = 60;
     public int OutputHeight { get; set; } = 0;          // 0 = native resolution
     public string Encoder { get; set; } = "auto";       // auto | h264_nvenc | hevc_nvenc | av1_nvenc | h264_amf | hevc_amf | h264_qsv | hevc_qsv | libx264
@@ -47,6 +52,7 @@ public sealed class AppSettings
     public HotkeySetting ScreenshotHotkey { get; set; } = new() { Key = Keys.F1, Alt = true };
     public HotkeySetting MarkMomentHotkey { get; set; } = new() { Key = Keys.None };
     public HotkeySetting StudioSnapHotkey { get; set; } = new() { Key = Keys.F2, Alt = true };
+    public HotkeySetting SwitchScreenHotkey { get; set; } = new() { Key = Keys.None }; // records the next screen
 
     // Screenshots and storage
     public string ScreenshotsFolder { get; set; } = AppPaths.DefaultScreenshotsDir;
@@ -152,13 +158,15 @@ public sealed class AppSettings
         ScreenshotHotkey ??= new HotkeySetting { Key = Keys.None };
         MarkMomentHotkey ??= new HotkeySetting { Key = Keys.None };
         StudioSnapHotkey ??= new HotkeySetting { Key = Keys.None };
+        SwitchScreenHotkey ??= new HotkeySetting { Key = Keys.None };
+        ExcludedScreens ??= new List<string>();
         if (string.IsNullOrWhiteSpace(ScreenshotsFolder)) ScreenshotsFolder = AppPaths.DefaultScreenshotsDir;
         StorageLimitGb = Math.Clamp(StorageLimitGb, 5, 100_000);
     }
 
     /// <summary>Settings that require restarting the capture pipeline when they change.</summary>
     public string VideoPipelineKey() =>
-        $"{MonitorDeviceName}|{Fps}|{OutputHeight}|{Encoder}|{BitrateMbps}|{CaptureCursor}|{BufferSeconds}";
+        $"{MonitorDeviceName}|{string.Join(',', ExcludedScreens)}|{Fps}|{OutputHeight}|{Encoder}|{BitrateMbps}|{CaptureCursor}|{BufferSeconds}";
 
     public string AudioPipelineKey() =>
         $"{DesktopAudioEnabled}|{DesktopAudioDeviceId}|{MicEnabled}|{MicDeviceId}|{BufferSeconds}";

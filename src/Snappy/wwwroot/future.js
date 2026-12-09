@@ -128,7 +128,7 @@
     due() {
       const first = Number(store.get('snappy.firstSeen') || 0);
       if (!first || Date.now() - first < YEAR || store.get('snappy.future') || !Events.enabled || !Speech.enabled) return null;
-      return () => { store.set('snappy.future', '1'); return Events.play('future'); };
+      return () => Events.offer({ id: 'future', text: '{shine}A letter came for me. {pause}{open}From... me?', keep: false, start: () => { store.set('snappy.future', '1'); return Events.play('future'); } });
     },
   };
 })();

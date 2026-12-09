@@ -341,7 +341,7 @@ function markActiveNav() {
   $$('.nav-item').forEach((b) => {
     const active = b.dataset.view
       ? state.view === b.dataset.view
-      : !['settings', 'studio', 'wardrobe'].includes(state.view) && b.dataset.folder === state.folder;
+      : !['settings', 'studio', 'wardrobe', 'vedit'].includes(state.view) && b.dataset.folder === state.folder;
     b.classList.toggle('active', active);
   });
 }
@@ -678,6 +678,8 @@ function showView(name) {
   $('#settingsView').hidden = name !== 'settings';
   $('#studioView').hidden = name !== 'studio';
   $('#wardrobeView').hidden = name !== 'wardrobe';
+  $('#veditView').hidden = name !== 'vedit';
+  if (previous === 'vedit' && name !== 'vedit') window.VEdit?.leave();
   if (previous === 'studio' && name !== 'studio') window.Studio?.leave();
   if (previous === 'wardrobe' && name !== 'wardrobe') window.Wardrobe?.close(null);
   markActiveNav();
@@ -987,6 +989,19 @@ function renderSettings() {
   const meter = (source) => `<div class="level" data-level="${source}" title="Live level"><i></i></div>`;
 
   const primary = o.displays.find((d) => d.isPrimary)?.deviceName || '';
+  // every screen as a little box, placed and sized like the desktop; the excluded ones crossed out
+  const screenMap = (displays, excluded) => {
+    const left = Math.min(...displays.map((d) => d.x)), top = Math.min(...displays.map((d) => d.y));
+    const right = Math.max(...displays.map((d) => d.x + d.width)), bottom = Math.max(...displays.map((d) => d.y + d.height));
+    const k = Math.min(260 / (right - left), 90 / (bottom - top));
+    const order = [...displays].sort((a, b) => a.x - b.x || a.y - b.y);
+    return `<div class="screen-map" style="width:${Math.round((right - left) * k)}px;height:${Math.round((bottom - top) * k)}px">${order.map((d, i) => {
+      const off = excluded.includes(d.deviceName);
+      return `<button class="screen-box${off ? ' off' : ''}${d.isPrimary ? ' main' : ''}" data-screen="${esc(d.deviceName)}" title="${esc(d.label)}${off ? ' (left out)' : ''}"
+        style="left:${Math.round((d.x - left) * k)}px;top:${Math.round((d.y - top) * k)}px;width:${Math.round(d.width * k) - 4}px;height:${Math.round(d.height * k) - 4}px">
+        <b>${i + 1}</b>${off ? '<span>left out</span>' : d.isPrimary ? '<span>main</span>' : ''}</button>`;
+    }).join('')}</div>`;
+  };
   const desktopValue = s.desktopAudioEnabled ? (s.desktopAudioDeviceId || 'default') : 'off';
   const micValue = s.micEnabled ? (s.micDeviceId || 'default') : 'off';
   const duration = (key, presets, value, max) => {
@@ -1015,7 +1030,10 @@ function renderSettings() {
     <div class="settings-group" id="set-video"><h2>Video</h2>
       <div class="advice-list" id="adviceList"></div>
       ${row('Monitor', 'Which screen Snappy records.',
-        select('monitorDeviceName', o.displays.map((d) => opt(d.deviceName, d.label, s.monitorDeviceName || primary)).join('')))}
+        select('monitorDeviceName', o.displays.map((d) => opt(d.deviceName, d.label, s.monitorDeviceName || primary)).join('')
+          + (o.displays.length > 1 ? opt('*', 'All screens, side by side', s.monitorDeviceName || primary) : '')))}
+      ${o.displays.length > 1 ? row('Screens', 'Your screens, the way Windows has them. Click one to leave it out: it is never recorded, not in all screens and not with the switch-screen hotkey.',
+        screenMap(o.displays, s.excludedScreens || [])) : ''}
       ${row('Frame rate', '', select('fps', [30, 60, 120, 144].map((v) => opt(v, `${v} fps`, s.fps)).join('')))}
       ${row('Resolution', 'Lower resolutions use less RAM and disk space.',
         select('outputHeight', [[0, 'Native'], [1440, '1440p'], [1080, '1080p'], [720, '720p']].map(([v, l]) => opt(v, l, s.outputHeight)).join('')))}
@@ -1049,6 +1067,7 @@ function renderSettings() {
       ${row('Save quick clip', `Saves the last ${fmtSeconds(s.shortClipSeconds)}. Backspace clears it.`, hotkey('saveShortClipHotkey'))}
       ${row('Take screenshot', 'Saves your screen as a PNG in the screenshots folder.', hotkey('screenshotHotkey'))}
       ${row('Mark moment', 'Press it when something happens. Clips you save later show a marker there.', hotkey('markMomentHotkey'))}
+      ${row('Switch screen', 'Records the next screen from now on, and shows you which one. Clips still reach back across the switch.', hotkey('switchScreenHotkey'))}
     </div>
 
     <div class="settings-group" id="set-clips"><h2>Clips</h2>
@@ -1087,7 +1106,7 @@ function renderSettings() {
       ${row('Volume', `How loud her voice and the clip-saved sound are.${o.programAudio && !s.desktopAudioDeviceId ? ' Her sounds never end up in your clips.' : ''}`, range('soundVolumePercent', 0, 100, 5, s.soundVolumePercent ?? 100, '%'))}
       ${row('Sound when a clip is saved', '', toggle('playSoundOnSave', s.playSoundOnSave))}
       ${row('Pop-up when a clip is saved', 'A small, click-through Snappy in the corner, also over games. She never shows up in your clips.', toggle('showNotificationOnSave', s.showNotificationOnSave))}
-      ${s.mascotTalks !== false ? row('Events and surprises', 'Once in a while, every few days at most, she gets up to something: a little adventure, or a whole story. Skip any of them with Esc.', toggle('mascotEvents', s.mascotEvents !== false)) : ''}
+      ${s.mascotTalks !== false ? row('Adventures', 'Every few days she finds a little adventure, or a whole story. An envelope shows up next to her name: click it whenever you have time. Nothing starts by itself, and Esc skips any of them.', toggle('mascotEvents', s.mascotEvents !== false)) : ''}
       ${row('Show me around', 'Snappy walks you through the settings, or through everything you can do with a clip.',
         '<button class="btn ghost" data-action="tourAgain">Settings</button><button class="btn ghost" data-action="tourClip">Clips</button>')}
       ${row('Wardrobe', 'Her outfits and skins, what events leave behind, and every achievement, ready to watch again. Click her name in the corner to open it any time.',
@@ -1247,6 +1266,7 @@ function bind() {
     if (!item) return;
     if (item.dataset.view === 'settings') openSettings();
     else if (item.dataset.view === 'studio') openStudio();
+    else if (item.dataset.view === 'vedit') window.VEdit?.open();
     else if (item.dataset.folder !== undefined) selectFolder(item.dataset.folder);
   });
   $('.sidebar').addEventListener('contextmenu', (e) => {
@@ -1611,6 +1631,18 @@ function bind() {
     Talk.settingChanged(key, el.type === 'checkbox' || key === 'mascotOutfit' || key === 'mascotAftermath' ? value : Number(value));
   });
   form.addEventListener('click', async (e) => {
+    const box = e.target.closest('[data-screen]');
+    if (box) {
+      const name = box.dataset.screen;
+      await saveSettings((s) => {
+        const list = new Set(s.excludedScreens || []);
+        if (list.has(name)) list.delete(name);
+        // (one screen always stays in)
+        else if (list.size < (state.options?.displays?.length ?? 2) - 1) list.add(name);
+        s.excludedScreens = [...list];
+      });
+      return;
+    }
     const hk = e.target.closest('[data-hotkey]');
     if (hk) { startHotkeyCapture(hk); return; }
     const action = e.target.closest('[data-action]')?.dataset.action;
