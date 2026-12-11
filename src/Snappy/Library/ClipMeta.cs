@@ -14,7 +14,11 @@ public sealed class ClipMetaData
     /// <summary>The app an imported clip came from (NVIDIA, Medal...), empty for Snappy's own clips.</summary>
     public string? Source { get; set; }
 
-    /// <summary>A clip of every screen: where each screen is in the picture, in its pixels (the editor's "focus one screen").</summary>
+    /// <summary>
+    /// A clip of every screen. Saved as one video per screen (File set): where each screen sits on the desktop, and the
+    /// file and clock offset of each. Older clips were one picture of all of them (File null): where each screen is in
+    /// that picture, in its pixels (the editor's "focus one screen").
+    /// </summary>
     public List<ClipScreen> Screens { get; set; } = new();
 
     public bool IsEmpty => !Favorite && Markers.Count == 0 && string.IsNullOrEmpty(Source) && Screens.Count == 0;
@@ -28,6 +32,12 @@ public sealed class ClipScreen
     public int W { get; set; }
     public int H { get; set; }
     public bool Primary { get; set; }
+
+    /// <summary>"" for the screen that is the clip file itself, "screen-2" for &lt;clip&gt;.screen-2.mp4, null in older clips.</summary>
+    public string? File { get; set; }
+
+    /// <summary>Where this screen's video starts on the clip's clock, in seconds (its time = clip time - Offset).</summary>
+    public double Offset { get; set; }
 }
 
 /// <summary>

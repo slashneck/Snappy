@@ -725,11 +725,13 @@ function loadVideo(url, at, autoplay) {
   }, { once: true });
   video.src = url;
   video.load();
+  window.Screens?.attach(url);
 }
 
 /** Stops playback and lets go of the file, so it can be renamed, moved, trimmed or deleted. */
 function releaseVideo() {
   const pos = { at: video.currentTime || 0, wasPlaying: !video.paused };
+  window.Screens?.release(); // its other screens' files too, they move with it
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -830,7 +832,8 @@ function updateTrimUI() {
   $('#trimLength').textContent = fmtTime(end - start);
   const canSave = (touched || !!window.Editor?.hasEdits()) && !state.busy;
   $('#saveTrimBtn').disabled = !canSave;
-  $('#replaceTrimBtn').disabled = !canSave;
+  // (another screen, or all of them, can only be saved as a new clip)
+  $('#replaceTrimBtn').disabled = !canSave || !!window.Editor?.state.screen;
   $('#editTabs [data-tab="trim"]')?.classList.toggle('edited', touched);
 }
 

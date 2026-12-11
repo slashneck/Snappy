@@ -28,6 +28,10 @@ public static class ClipTrimmer
 
         string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         double duration = end - start;
+        // a clip of every screen: its other screens get cut to the same stretch afterwards (a copied cut begins on the
+        // keyframe before the start, so that's where the trimmed clip's clock starts)
+        var screens = replaceOriginal ? ClipMeta.Read(input).Screens : new List<ClipScreen>();
+        double clockStart = mode == TrimMode.Fast && screens.Count > 0 ? await ClipMedia.KeyframeAtOrBeforeAsync(input, start) : start;
         var args = new List<string>
         {
             "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-y",
@@ -104,6 +108,8 @@ public static class ClipTrimmer
         File.Move(output, input);
         File.SetCreationTimeUtc(input, created);
         File.SetLastWriteTimeUtc(input, written); // both dates, or a copied clip loses its real one
+        await ClipScreens.RetrimAsync(input, screens, clockStart, end - clockStart, ct);
+        File.SetLastWriteTimeUtc(input, written);
         return input;
     }
 

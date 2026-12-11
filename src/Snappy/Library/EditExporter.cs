@@ -12,7 +12,8 @@ public sealed record RangeSpec(double Start, double End);
 
 public sealed record AudioLaneSpec(int Track, double Volume, bool Muted, List<RangeSpec>? Mutes);
 
-public sealed record EditSpec(double Start, double End, string Mode, bool Replace, CropSpec? Crop, List<AudioLaneSpec>? Audio);
+/// <summary>Screen: for a clip of every screen, which one to keep ("" or null the main one, "screen-2"..., "all" side by side).</summary>
+public sealed record EditSpec(double Start, double End, string Mode, bool Replace, CropSpec? Crop, List<AudioLaneSpec>? Audio, string? Screen = null);
 
 /// <summary>
 /// Applies the editor's changes in one FFmpeg pass: trim, crop and per-track audio edits (volume, mute, muted
@@ -30,12 +31,24 @@ public static class EditExporter
 
         string dir = Path.GetDirectoryName(input)!;
         string title = Path.GetFileNameWithoutExtension(input);
+
+        // A clip of every screen: one of its other screens, or all of them side by side, becomes a new clip. Its picture
+        // is made on the processor (the graphics card is busy recording), with the clip's own sound.
+        var allScreens = ClipMeta.Read(input).Screens.Where(x => x.File != null).ToList();
+        var picked = string.IsNullOrEmpty(spec.Screen) || allScreens.Count < 2 ? null
+            : spec.Screen == "all" ? allScreens
+            : allScreens.Where(x => x.File == spec.Screen && x.File != "").ToList();
+        if (picked is { Count: 0 }) picked = null;
+        if (picked != null && spec.Replace) throw new InvalidOperationException("Another screen, or all of them, is saved as a new clip");
+        string label = picked == null ? "edit" : picked.Count > 1 ? "all screens" : picked[0].Name;
+
         string output = spec.Replace
             ? Path.Combine(dir, $".{title}.editing.mp4")
-            : LibraryService.UniquePath(dir, $"{title} (edit)", ".mp4");
+            : LibraryService.UniquePath(dir, $"{title} ({label})", ".mp4");
 
-        var crop = spec.Crop != null ? ClampCrop(spec.Crop, info) : null;
-        bool encodeVideo = crop != null || spec.Mode == "precise";
+        var crop = spec.Crop != null && (picked == null || picked.Count == 1) ? ClampCrop(spec.Crop, info) : null;
+        bool encodeVideo = crop != null || spec.Mode == "precise" || picked != null;
+        if (picked != null) encoder = "libx264";
         if (!encodeVideo && start > 0)
         {
             // The copied picture starts on the keyframe before the cut. Audio and markers have to start there too,
@@ -52,9 +65,54 @@ public static class EditExporter
 
         var filters = new List<string>();
         string videoMap = "0:v:0";
+        string videoIn = "[0:v]";
+        if (picked != null)
+        {
+            // each screen on the edit's clock: its own video from (start - its offset), waiting on its first picture if
+            // it began later, holding its last one if it stopped sooner
+            var placed = new List<(string Label, ClipScreen Screen)>();
+            int next = 1;
+            foreach (var x in picked)
+            {
+                string chain;
+                if (x.File == "") chain = "[0:v]setpts=PTS-STARTPTS";
+                else
+                {
+                    args.Add("-i"); args.Add(ClipScreens.PathOf(input, x.File!));
+                    double from = start - x.Offset;
+                    chain = $"[{next++}:v]trim=start={F(Math.Max(0, from))},setpts=PTS-STARTPTS";
+                    if (from < -0.01) chain += $",tpad=start_mode=clone:start_duration={F(-from)}";
+                }
+                string l = $"scr{placed.Count}";
+                filters.Add(chain + $",tpad=stop_mode=clone:stop_duration=2[{l}]");
+                placed.Add((l, x));
+            }
+            if (placed.Count == 1)
+            {
+                videoIn = $"[{placed[0].Label}]";
+                if (crop == null) { filters.Add($"{videoIn}format=yuv420p[vout]"); videoMap = "[vout]"; }
+            }
+            else
+            {
+                int Even(double v) => Math.Max(2, (int)Math.Round(v / 2) * 2);
+                int fullW = placed.Max(p => p.Screen.X + p.Screen.W), fullH = placed.Max(p => p.Screen.Y + p.Screen.H);
+                double k = Math.Min(1, Math.Min(8192.0 / fullW, 8192.0 / fullH));
+                string last = "bg";
+                filters.Add($"color=c=black:s={Even(fullW * k)}x{Even(fullH * k)}:r=60:d={F(duration)}[bg]");
+                for (int i = 0; i < placed.Count; i++)
+                {
+                    var (l, x) = placed[i];
+                    filters.Add($"[{l}]scale={Even(x.W * k)}:{Even(x.H * k)},setsar=1[{l}s]");
+                    filters.Add($"[{last}][{l}s]overlay={Even(x.X * k)}:{Even(x.Y * k)}:eof_action=pass:shortest=0[all{i}]");
+                    last = $"all{i}";
+                }
+                filters.Add($"[{last}]format=yuv420p[vout]");
+                videoMap = "[vout]";
+            }
+        }
         if (crop != null)
         {
-            filters.Add($"[0:v]crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}[vout]");
+            filters.Add($"{videoIn}crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}[vout]");
             videoMap = "[vout]";
         }
 
@@ -67,7 +125,8 @@ public static class EditExporter
         if (encodeVideo)
         {
             long sourceBitrate = Math.Max(4_000_000, (long)(new FileInfo(input).Length * 8 / Math.Max(1, info.Duration)));
-            args.AddRange(VideoEncodeArgs(encoder, sourceBitrate));
+            if (picked != null) args.AddRange(new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-t", F(duration) });
+            else args.AddRange(VideoEncodeArgs(encoder, sourceBitrate));
         }
         else
         {
@@ -87,12 +146,16 @@ public static class EditExporter
         }
 
         DateTime created = File.GetCreationTimeUtc(input), written = File.GetLastWriteTimeUtc(input);
+        var screens = ClipMeta.Read(input).Screens;
         ShellOps.SendToRecycleBin(input);
         ClipMeta.RecycleWith(input);
         File.Move(output, input);
         ClipMeta.MoveWith(output, input);
         File.SetCreationTimeUtc(input, created);
         File.SetLastWriteTimeUtc(input, written); // both dates, or a copied clip loses its real one
+        // its other screens, cut to the same stretch so they stay in step with it
+        await ClipScreens.RetrimAsync(input, screens, start, duration, ct);
+        File.SetLastWriteTimeUtc(input, written);
         return input;
     }
 

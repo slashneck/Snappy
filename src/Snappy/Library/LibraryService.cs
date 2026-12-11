@@ -117,11 +117,11 @@ public sealed class LibraryService : IDisposable
     public List<(string Id, long Size)> MainClips()
     {
         var list = new List<(string, long)>();
-        foreach (var f in ListVideos(Root)) list.Add((f.Name, f.Length));
+        foreach (var f in ListVideos(Root)) list.Add((f.Name, f.Length + ClipScreens.SizeOf(f.FullName)));
         foreach (var dir in new DirectoryInfo(Root).EnumerateDirectories())
         {
             if (dir.Name.StartsWith('.') || (dir.Attributes & FileAttributes.Hidden) != 0 || IsProjects(dir.Name)) continue;
-            foreach (var f in ListVideos(dir.FullName)) list.Add(($"{dir.Name}/{f.Name}", f.Length));
+            foreach (var f in ListVideos(dir.FullName)) list.Add(($"{dir.Name}/{f.Name}", f.Length + ClipScreens.SizeOf(f.FullName)));
         }
         return list;
     }
@@ -188,7 +188,7 @@ public sealed class LibraryService : IDisposable
     private static IEnumerable<FileInfo> ListVideos(string dir) =>
         new DirectoryInfo(dir).EnumerateFiles()
             .Where(f => Extensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase)
-                        && (f.Attributes & FileAttributes.Hidden) == 0);
+                        && (f.Attributes & FileAttributes.Hidden) == 0 && !ClipScreens.IsScreenFile(f.Name));
 
     private ClipDto ToDto(FileInfo f, string folder, int index, string basePath)
     {
@@ -210,7 +210,9 @@ public sealed class LibraryService : IDisposable
         string id = index < 0 ? rel : $"~{index}/{rel}";
         string videoUrl = $"https://{HostFor(index)}/{string.Join('/', rel.Split('/').Select(Uri.EscapeDataString))}?v={ticks:x}";
         string? thumb = meta.Duration > 0 ? Thumbnails.GetUrlOrQueue(f, meta.Duration) : null;
-        return new ClipDto(id, Path.GetFileNameWithoutExtension(f.Name), folder, f.Name, f.Length, meta.Duration,
+        // (a clip of every screen weighs its screens too)
+        long size = f.Length + (clipMeta?.Screens.Any(s => !string.IsNullOrEmpty(s.File)) == true ? ClipScreens.SizeOf(f.FullName) : 0);
+        return new ClipDto(id, Path.GetFileNameWithoutExtension(f.Name), folder, f.Name, size, meta.Duration,
             meta.Width, meta.Height, f.CreationTimeUtc < f.LastWriteTimeUtc ? f.CreationTimeUtc : f.LastWriteTimeUtc,
             videoUrl, thumb, clipMeta?.Favorite ?? false, clipMeta?.Markers.ToArray() ?? Array.Empty<double>(), clipMeta?.Source,
             index < 0 ? null : LabelFor(basePath), index >= 0 && DeletesForGood(basePath),
@@ -271,6 +273,7 @@ public sealed class LibraryService : IDisposable
                 var meta = ClipMeta.Read(src);
                 DateTime created = File.GetCreationTimeUtc(src), written = File.GetLastWriteTimeUtc(src);
                 File.Move(src, dest);
+                ClipScreens.MoveWith(src, dest);
                 File.SetCreationTimeUtc(dest, created);
                 File.SetLastWriteTimeUtc(dest, written);
                 if (!meta.IsEmpty) ClipMeta.Write(dest, meta);
@@ -306,6 +309,7 @@ public sealed class LibraryService : IDisposable
         string dest = UniquePath(destDir, Path.GetFileNameWithoutExtension(src), Path.GetExtension(src));
         File.Move(src, dest);
         ClipMeta.MoveWith(src, dest);
+        ClipScreens.MoveWith(src, dest);
         RemoveIfEmpty(Path.GetDirectoryName(src));
         return RelativeId(dest);
     }
@@ -341,6 +345,7 @@ public sealed class LibraryService : IDisposable
         string dest = UniquePath(Path.GetDirectoryName(src)!, title, Path.GetExtension(src));
         File.Move(src, dest);
         ClipMeta.MoveWith(src, dest);
+        ClipScreens.MoveWith(src, dest);
         return RelativeId(dest);
     }
 
@@ -352,6 +357,7 @@ public sealed class LibraryService : IDisposable
             string path = ResolvePath(id);
             ShellOps.SendToRecycleBin(path);
             ClipMeta.RecycleWith(path);
+            ClipScreens.RecycleWith(path);
             if (Path.GetDirectoryName(path) is { } dir) folders.Add(dir);
         }
         foreach (string dir in folders) RemoveIfEmpty(dir);
@@ -398,7 +404,12 @@ public sealed class LibraryService : IDisposable
         {
             // Target exists: merge clips into it.
             foreach (var f in ListVideos(src))
-                File.Move(f.FullName, UniquePath(dest, Path.GetFileNameWithoutExtension(f.Name), f.Extension));
+            {
+                string to = UniquePath(dest, Path.GetFileNameWithoutExtension(f.Name), f.Extension);
+                File.Move(f.FullName, to);
+                ClipMeta.MoveWith(f.FullName, to);
+                ClipScreens.MoveWith(f.FullName, to);
+            }
             if (!Directory.EnumerateFileSystemEntries(src).Any()) Directory.Delete(src);
         }
         return Path.GetFileName(dest);

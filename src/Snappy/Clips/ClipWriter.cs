@@ -36,23 +36,24 @@ public static class ClipWriter
             long endHns = Clock.NowHns();
             long wantedStart = endHns - Clock.SecondsToHns(seconds);
 
+            // Everything comes out of the RAM buffers first, while it's all still there: the buffers keep recording and
+            // overwrite their oldest seconds, and joining or putting screens together below can take a while.
             string tsPath = Path.Combine(tempDir, "video.ts");
             var runs = WriteVideo(video, wantedStart, tempDir);
             if (runs.Count == 0) return new ClipResult(false, null, 0, appName, "Nothing has been recorded yet");
             (long StartHns, long EndHns)? cut = (runs[0].StartHns, runs[^1].EndHns);
-            if (runs.Count == 1) tsPath = runs[0].Path;
-            else
-            {
-                tsPath = Path.Combine(tempDir, "joined.mp4");
-                string? joinError = await JoinAsync(runs, video.EncoderName, settings, tsPath, ct);
-                if (joinError != null) return new ClipResult(false, null, 0, appName, joinError);
-            }
-            // every screen: the others' video for the same seconds, all of them laid out like the desktop is
-            List<ClipScreen>? screens = null;
+
+            var otherRuns = new List<(VideoEngine Engine, List<VideoRun> Runs, string Dir)>();
             if (otherScreens is { Count: > 0 } && video.Display != null)
             {
-                var composed = await ComposeScreensAsync(video, tsPath, cut.Value, otherScreens, settings, tempDir, ct);
-                if (composed != null) (tsPath, screens) = composed.Value;
+                for (int i = 0; i < otherScreens.Count; i++)
+                {
+                    var other = otherScreens[i];
+                    if (other.Display == null) continue;
+                    string own = Directory.CreateDirectory(Path.Combine(tempDir, $"screen{i}")).FullName;
+                    var r = WriteVideo(other, cut.Value.StartHns, own);
+                    if (r.Count > 0) otherRuns.Add((other, r, own));
+                }
             }
 
             bool byProgram = settings.SeparateAudioTracks && settings.SplitAudioByProgram && programs is { Count: > 0 };
@@ -88,6 +89,19 @@ public static class ClipWriter
                 tracks.Add(new Track(p, "Mic", settings.MicVolumePercent, true, mic.Channels == 1));
             }
 
+            // now the slow part, on files only
+            if (runs.Count == 1) tsPath = runs[0].Path;
+            else
+            {
+                tsPath = Path.Combine(tempDir, "joined.mp4");
+                string? joinError = await JoinAsync(runs, video.EncoderName, settings, tsPath, ct);
+                if (joinError != null) return new ClipResult(false, null, 0, appName, joinError);
+            }
+            // every screen: each other screen's video for the same seconds as a file of its own, copied as recorded
+            List<ClipScreen>? screens = null;
+            List<(string Path, string Name)>? screenFiles = null;
+            if (otherRuns.Count > 0) (screens, screenFiles) = await WriteScreensAsync(video, cut.Value, otherRuns, settings, ct);
+
             string folder = Path.Combine(settings.ClipsFolder, appName);
             Directory.CreateDirectory(folder);
             string finalPath = UniquePath(folder, $"{appName} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".mp4");
@@ -100,6 +114,12 @@ public static class ClipWriter
                 return new ClipResult(false, null, 0, appName, error);
             }
             File.Move(partPath, finalPath);
+            foreach (var (path, name) in screenFiles ?? new())
+            {
+                try { ClipScreens.Place(path, finalPath, name); }
+                catch (Exception ex) { Log.Warn($"Couldn't keep {name} of the clip: {ex.Message}"); screens?.RemoveAll(x => x.File == name); }
+            }
+            if (screens is { Count: < 2 }) screens = null;
             var meta = new ClipMetaData { Screens = screens ?? new List<ClipScreen>() };
             if (markers is { Count: > 0 })
             {
@@ -335,90 +355,53 @@ public static class ClipWriter
     }
 
     /// <summary>
-    /// A clip of every screen: each screen's video for the clip's seconds, placed where that screen is on the desktop
-    /// (scaled down together only if the whole thing is wider than an encoder can take), into one picture. Returns
-    /// that picture's file and where each screen ended up in it, or null to keep only the main screen.
+    /// A clip of every screen: every other screen's video for the clip's seconds, each in a file of its own. The video is
+    /// copied exactly as it was recorded (only a recording that restarted partway, say after a resolution change, has
+    /// to be joined), so this takes a moment, not minutes. Returns where each screen sits on the desktop, the main
+    /// screen first, and the files to place next to the clip.
     /// </summary>
-    private static async Task<(string Path, List<ClipScreen> Screens)?> ComposeScreensAsync(VideoEngine main, string mainPath,
-        (long StartHns, long EndHns) cut, IReadOnlyList<VideoEngine> others, AppSettings settings, string dir, CancellationToken ct)
+    private static async Task<(List<ClipScreen> Screens, List<(string Path, string Name)> Files)> WriteScreensAsync(VideoEngine main,
+        (long StartHns, long EndHns) cut, List<(VideoEngine Engine, List<VideoRun> Runs, string Dir)> others, AppSettings settings, CancellationToken ct)
     {
-        var inputs = new List<(string Path, DisplayInfo Display, long StartHns)> { (mainPath, main.Display!, cut.StartHns) };
-        for (int i = 0; i < others.Count; i++)
+        var all = new List<DisplayInfo> { main.Display! };
+        all.AddRange(others.Select(o => o.Engine.Display!));
+        int left = all.Min(d => d.X), top = all.Min(d => d.Y);
+        ClipScreen Screen(DisplayInfo d, string file, double offset) => new()
         {
-            var other = others[i];
-            if (other.Display == null) continue;
-            string own = Directory.CreateDirectory(Path.Combine(dir, $"screen{i}")).FullName;
-            var runs = WriteVideo(other, cut.StartHns, own);
-            if (runs.Count == 0) continue;
+            Name = d.DeviceName.Replace(@"\\.\DISPLAY", "Screen "), X = d.X - left, Y = d.Y - top, W = d.Width, H = d.Height,
+            Primary = d.IsPrimary, File = file, Offset = Math.Round(offset, 3),
+        };
+        var screens = new List<ClipScreen> { Screen(main.Display!, "", 0) };
+        var files = new List<(string, string)>();
+        int n = 2;
+        foreach (var (other, runs, own) in others)
+        {
             string file = runs[0].Path;
             if (runs.Count > 1)
             {
-                file = Path.Combine(dir, $"screen{i}-joined.mp4");
+                file = Path.Combine(own, "joined.mp4");
                 if (await JoinAsync(runs, other.EncoderName, settings, file, ct) != null) continue;
             }
-            inputs.Add((file, other.Display, runs[0].StartHns));
+            string name = $"screen-{n}";
+            string mp4 = Path.Combine(own, "screen.mp4");
+            var psi = new ProcessStartInfo(AppPaths.FfmpegExe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
+            foreach (var s in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-y", "-i", file,
+                         "-map", "0:v:0", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-f", "mp4", mp4 })
+                psi.ArgumentList.Add(s);
+            using var proc = Process.Start(psi)!;
+            proc.StandardInput.Close();
+            string err = await proc.StandardError.ReadToEndAsync(ct);
+            await proc.WaitForExitAsync(ct);
+            if (proc.ExitCode != 0)
+            {
+                Log.Warn($"Keeping {other.Display!.DeviceName} in the clip failed: {err.Trim()}");
+                continue;
+            }
+            screens.Add(Screen(other.Display!, name, Clock.HnsToSeconds(runs[0].StartHns - cut.StartHns)));
+            files.Add((mp4, name));
+            n++;
         }
-        if (inputs.Count < 2) return null;
-
-        // the desktop's layout, scaled down together only as far as needed to fit an encoder
-        int left = inputs.Min(x => x.Display.X), top = inputs.Min(x => x.Display.Y);
-        int right = inputs.Max(x => x.Display.X + x.Display.Width), bottom = inputs.Max(x => x.Display.Y + x.Display.Height);
-        int fullW = right - left, fullH = bottom - top;
-        // Always H.264: Snappy's player (and most others) can't show HEVC. Graphics card encoders stop at 4096 pixels,
-        // so a wider picture is encoded by the processor instead, up to 8192.
-        string encoder = main.EncoderName;
-        int limit = 8192;
-        if (fullW > 4096 || fullH > 4096) encoder = "libx264";
-        double f = Math.Min(1, Math.Min(limit / (double)fullW, limit / (double)fullH));
-        int Even(double v) => Math.Max(2, (int)Math.Round(v / 2) * 2);
-        int outW = Even(fullW * f), outH = Even(fullH * f);
-
-        var screens = new List<ClipScreen>();
-        var psi = new ProcessStartInfo(AppPaths.FfmpegExe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
-        var a = psi.ArgumentList;
-        foreach (var s in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-y" }) a.Add(s);
-        // decoded on the graphics card where it can, which is most of the time this takes
-        foreach (var x in inputs) { a.Add("-hwaccel"); a.Add("auto"); a.Add("-i"); a.Add(x.Path); }
-        string Sec(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-        double length = Clock.HnsToSeconds(cut.EndHns - cut.StartHns);
-        var chains = new List<string> { $"color=c=black:s={outW}x{outH}:r={settings.Fps}:d={Sec(length)}[bg]" };
-        string last = "bg";
-        for (int i = 0; i < inputs.Count; i++)
-        {
-            var (_, d, start) = inputs[i];
-            int x = (int)Math.Round((d.X - left) * f / 2) * 2, y = (int)Math.Round((d.Y - top) * f / 2) * 2, w = Even(d.Width * f), h = Even(d.Height * f);
-            if (x + w > outW) x = outW - w;
-            if (y + h > outH) y = outH - h;
-            screens.Add(new ClipScreen { Name = d.DeviceName.Replace(@"\\.\DISPLAY", "Screen "), X = x, Y = y, W = w, H = h, Primary = d.IsPrimary });
-            // each screen on the clip's own clock: one that started recording later waits on its first picture
-            double late = Clock.HnsToSeconds(start - cut.StartHns);
-            string chain = $"[{i}:v]scale={w}:{h},setsar=1,fps={settings.Fps}";
-            if (late > 0.01) chain += $",tpad=start_mode=clone:start_duration={Sec(late)}";
-            else if (late < -0.01) chain += $",trim=start={Sec(-late)},setpts=PTS-STARTPTS";
-            chains.Add(chain + $",tpad=stop_mode=clone:stop_duration=2[s{i}]");
-            chains.Add($"[{last}][s{i}]overlay={x}:{y}:eof_action=pass:shortest=0[c{i}]");
-            last = $"c{i}";
-        }
-        chains.Add($"[{last}]format=yuv420p[v]");
-        a.Add("-filter_complex"); a.Add(string.Join(';', chains));
-        a.Add("-map"); a.Add("[v]");
-        a.Add("-t"); a.Add(Sec(length));
-        // as many bits for the whole picture as the screens would get together
-        long bitrate = (long)(settings.BitrateMbps * 1_000_000 * Math.Max(1, (double)outW * outH / (main.Display!.Width * (double)main.Display.Height)));
-        if (encoder == "libx264") foreach (var s in new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p" }) a.Add(s);
-        else foreach (var s in Library.EditExporter.VideoEncodeArgs(encoder, bitrate)) a.Add(s);
-        string outPath = Path.Combine(dir, "screens.mp4");
-        a.Add(outPath);
-        using var proc = Process.Start(psi)!;
-        proc.StandardInput.Close();
-        string err = await proc.StandardError.ReadToEndAsync(ct);
-        await proc.WaitForExitAsync(ct);
-        if (proc.ExitCode != 0)
-        {
-            Log.Warn($"Putting the screens together failed, keeping the main screen only: {err.Trim()}");
-            return null;
-        }
-        return (outPath, screens);
+        return (screens, files);
     }
 
     private static async Task<(int W, int H)?> ProbeSizeAsync(string path, CancellationToken ct)

@@ -22,9 +22,11 @@ public static class StorageLimiter
             .Where(f => Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
             .Where(f => !f.StartsWith(projects, StringComparison.OrdinalIgnoreCase))
             .Select(f => new FileInfo(f))
-            .Where(f => (f.Attributes & FileAttributes.Hidden) == 0)
+            .Where(f => (f.Attributes & FileAttributes.Hidden) == 0 && !ClipScreens.IsScreenFile(f.Name))
             .ToList();
-        long total = clips.Sum(f => f.Length);
+        // (a clip of every screen counts with its screens, and goes with them)
+        var sizes = clips.ToDictionary(f => f.FullName, f => f.Length + ClipScreens.SizeOf(f.FullName), StringComparer.OrdinalIgnoreCase);
+        long total = sizes.Values.Sum();
         if (total <= limitBytes) return removed;
 
         DateTime protectAfter = DateTime.UtcNow.AddMinutes(-5);
@@ -34,8 +36,10 @@ public static class StorageLimiter
             if (f.LastWriteTimeUtc > protectAfter || ClipMeta.Read(f.FullName).Favorite) continue;
             try
             {
-                long size = f.Length;
+                long size = sizes[f.FullName];
                 ShellOps.SendToRecycleBin(f.FullName);
+                ClipMeta.RecycleWith(f.FullName);
+                ClipScreens.RecycleWith(f.FullName);
                 total -= size;
                 removed.Add(f.FullName);
             }

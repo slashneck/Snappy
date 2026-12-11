@@ -313,6 +313,12 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .big-play svg { width: 28px; height: 28px; margin-left: 4px; }
 .big-play:hover { transform: scale(1.06); }
 .stage.playing .big-play { opacity: 0; pointer-events: none; transform: scale(.9); }
+/* a clip of every screen: its other screens next to the main one, or one at a time (screens.js) */
+.stage .screen-pane { position: absolute; inset: 0; background: #000; }
+.stage .screen-pane video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage.screens-side video#video, .stage.screens-side .screen-pane { inset: auto; border-radius: 6px; }
+.stage .screen-pane.waiting video { opacity: .35; }
+.screens-switch button { white-space: nowrap; }
 .stage-busy {
   position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: rgba(10, 10, 14, 0.78); animation: fadeIn .2s ease;

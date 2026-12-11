@@ -9,6 +9,7 @@ const Editor = (() => {
     clip: null, info: null, tab: 'trim',
     lanes: [], lanesLoaded: false, laneSource: false,
     crop: null, aspect: 'free', cropApplied: false,
+    screen: '', // a clip of every screen: which one to keep ('' the main one, 'screen-2'..., 'all' side by side)
     selectedRegion: null,
     view: null, // the part of the clip the audio tracks show, { start, end } in seconds, null = all of it
   };
@@ -37,6 +38,8 @@ const Editor = (() => {
     ed.crop = null;
     ed.aspect = 'free';
     ed.cropApplied = false;
+    ed.screen = '';
+    window.Screens?.pick(null);
     showCropped();
     ed.selectedRegion = null;
     ed.view = null;
@@ -47,7 +50,7 @@ const Editor = (() => {
   }
 
   const audioEdited = () => ed.lanes.some((l) => l.muted || Math.abs(l.volume - 1) > 0.001 || l.mutes.length > 0);
-  const hasEdits = () => !!ed.crop || audioEdited();
+  const hasEdits = () => !!ed.crop || audioEdited() || !!ed.screen;
 
   function setTab(tab) {
     ed.tab = tab;
@@ -55,15 +58,16 @@ const Editor = (() => {
     $$('.edit-pane').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     $('#editPanel').hidden = tab === 'trim';
     $('#editLanes').hidden = tab !== 'audio';
-    $('#cropLayer').hidden = tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied;
+    $('#cropLayer').hidden = tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied || !!ed.screen;
     if (tab === 'audio') openAudio();
     if (tab === 'crop') openCrop();
+    syncScreens();
     layoutLayers();
     document.dispatchEvent(new CustomEvent('snappy:changed'));
   }
 
   function renderTabs() {
-    const marks = { trim: state.trim.touched, audio: audioEdited(), crop: !!ed.crop };
+    const marks = { trim: state.trim.touched, audio: audioEdited(), crop: !!ed.crop || !!ed.screen };
     $$('#editTabs button').forEach((b) => b.classList.toggle('edited', !!marks[b.dataset.tab]));
     updateTrimUI();
     document.dispatchEvent(new CustomEvent('snappy:changed'));
@@ -463,7 +467,7 @@ const Editor = (() => {
     video.addEventListener('loadedmetadata', layoutLayers);
     window.addEventListener('resize', layoutLayers);
     document.addEventListener('fullscreenchange', () => {
-      $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied;
+      $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied || !!ed.screen;
       setTimeout(layoutLayers, 50);
     });
   }
@@ -483,7 +487,8 @@ const Editor = (() => {
   }
 
   // A clip of every screen: its screens as a little map, click one to keep only that screen (a crop to exactly it)
-  const clipScreens = () => [...(state.current?.screens || [])].sort((a, b) => a.x - b.x || a.y - b.y);
+  // (older clips: every screen in one picture; newer ones keep a video per screen, picked below instead)
+  const clipScreens = () => (state.current?.screens || []).filter((s) => typeof s.file !== 'string').sort((a, b) => a.x - b.x || a.y - b.y);
   const onScreen = (c, s) => c && Math.abs(c.x - s.x) < 2 && Math.abs(c.y - s.y) < 2 && Math.abs(c.w - s.w) < 2 && Math.abs(c.h - s.h) < 2;
   function screenPicker() {
     const screens = clipScreens();
@@ -504,16 +509,53 @@ const Editor = (() => {
     setCropApplied(true);
   }
 
+  // A clip saved one video per screen: which one to keep. Another screen, or all of them side by side, is saved as a
+  // new clip with this clip's sound; the main one is edited like any clip.
+  function keepPicker() {
+    const screens = (window.Screens?.separate(state.current) || []).slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    if (screens.length < 2) return '';
+    return `<div class="crop-screens"><span class="hint">Keep</span><div class="segmented">${screens.map((s) => `
+      <button data-keep="${esc(s.file)}" class="${ed.screen === s.file ? 'active' : ''}">${esc(s.name)}${s.file === '' ? ' (main)' : ''}</button>`).join('')}
+      <button data-keep="all" class="${ed.screen === 'all' ? 'active' : ''}">All side by side</button></div></div>`;
+  }
+  // A clip of every screen in the player: in the crop tab, the screen picked to keep (all of them side by side), or the
+  // main one alone for the crop box to measure; a crop being previewed needs it alone too; otherwise the switch decides.
+  function syncScreens() {
+    const crop = ed.clip && ed.tab === 'crop';
+    window.Screens?.pick(crop ? ed.screen || '' : ed.cropApplied ? '' : null);
+  }
+  // the player's own switch was clicked: cropping needs the main screen alone, so the crop tab makes way
+  if (window.Screens) {
+    Screens.onSwitch = () => {
+      if (ed.cropApplied) setCropApplied(false);
+      if (ed.tab === 'crop') setTab('trim');
+    };
+  }
+
+  function setScreen(file) {
+    ed.screen = file || '';
+    if (ed.screen) { ed.crop = null; ed.aspect = 'free'; setCropApplied(false); }
+    $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied || !!ed.screen;
+    syncScreens();
+    renderCropPane();
+    renderTabs();
+  }
+
   function renderCropPane() {
+    if (ed.screen) {
+      $('#cropPane').innerHTML = `${keepPicker()}
+        <span class="hint">${ed.screen === 'all' ? 'Every screen where it sits on your desktop, in one picture.' : 'Just this screen, with the clip\u2019s sound.'} Saved as a new clip; cropping works on the main screen.</span>`;
+      return;
+    }
     if (ed.cropApplied) {
-      $('#cropPane').innerHTML = `${screenPicker()}
+      $('#cropPane').innerHTML = `${keepPicker()}${screenPicker()}
         <span class="hint">Showing the cropped picture (${sizeText(currentCrop())}). Nothing changes on disk until you replace the clip or save it as a new one.</span>
         <div class="spacer"></div>
         <button class="btn ghost sm" data-crop-edit>Edit crop</button>
         <button class="link-btn" data-crop-reset>Reset crop</button>`;
       return;
     }
-    $('#cropPane').innerHTML = `${screenPicker()}
+    $('#cropPane').innerHTML = `${keepPicker()}${screenPicker()}
       <div class="segmented" id="aspectPicker">${Object.keys(ASPECTS).map((a) => `<button data-aspect="${a}" class="${ed.aspect === a ? 'active' : ''}">${a === 'free' ? 'Free' : a}</button>`).join('')}</div>
       <span class="hint">${sizeText(currentCrop())}</span>
       <div class="spacer"></div>
@@ -536,11 +578,12 @@ const Editor = (() => {
       video.style.transformOrigin = '';
       video.style.clipPath = '';
     }
-    $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied;
+    $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied || !!ed.screen;
   }
 
   function setCropApplied(on) {
     ed.cropApplied = on && !!ed.crop;
+    syncScreens();
     // (the pane first: what it says changes its height, and with it the player's, which the cropped view is fitted to)
     renderCropPane();
     showCropped();
@@ -624,6 +667,8 @@ const Editor = (() => {
     $('#cropPane').addEventListener('click', (e) => {
       const a = e.target.closest('[data-aspect]');
       if (a) { setAspect(a.dataset.aspect); return; }
+      const keep = e.target.closest('[data-keep]');
+      if (keep) { setScreen(keep.dataset.keep); return; }
       const pick = e.target.closest('[data-screen-pick]');
       if (pick) { pickScreen(Number(pick.dataset.screenPick)); return; }
       if (e.target.closest('[data-crop-apply]')) { setCropApplied(true); return; }
@@ -647,6 +692,7 @@ const Editor = (() => {
       replace,
       crop: ed.crop ? { x: ed.crop.x, y: ed.crop.y, width: ed.crop.w, height: ed.crop.h } : null,
       audio: ed.lanes.map((l) => ({ track: l.track, volume: l.volume, muted: l.muted, mutes: l.mutes.map((m) => ({ start: m.start, end: m.end })) })),
+      screen: replace ? null : ed.screen || null,
     };
   }
 

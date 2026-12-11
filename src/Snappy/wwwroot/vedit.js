@@ -274,7 +274,7 @@
     if (m) return m;
     const c = state.library?.clips?.find((x) => x.id === clipId);
     if (!c) return null;
-    m = { id: uid(), kind: 'video', src: `clip:${clipId}`, name: c.title, duration: c.duration, width: c.width, height: c.height, hasAudio: true, screens: c.screens || null };
+    m = { id: uid(), kind: 'video', src: `clip:${clipId}`, name: c.title, duration: c.duration, width: c.width, height: c.height, hasAudio: true, screens: (c.screens || []).filter((x) => typeof x.file !== 'string') }; // (screens in one picture only: a clip saved per screen brings its main one)
     ve.p.media.push(m);
     return m;
   }
