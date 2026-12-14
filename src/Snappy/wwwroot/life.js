@@ -401,7 +401,7 @@
     Mascot.release('doze');
     Mascot.flash('error', 650);
     Events.achieve('doze');
-    setTimeout(() => Speech.say(pick(["{worried}I wasn't sleeping! {pause}{wink}...okay, maybe a little.", "{worried}Huh? What? {pause}{happy}Oh, it's you! Hi!"]), { kind: 'news', key: 'doze' }), 700);
+    moments.woke();
   };
   for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(ev, touched, { passive: true, capture: true });
   setInterval(() => {
@@ -421,14 +421,34 @@
   // ---------------------------------------------------------------------------
   // Small reactions
   // ---------------------------------------------------------------------------
+  const moments = {
+    pokes() { Speech.say(Talk.V("{worried}Okay, okay! {pause}{wink}I'm telling HR.", '{flat}That was fifteen. {pause}I have filed a complaint. {pause}With myself.'), { kind: 'news', key: 'pokes' }); },
+    stare() {
+      Speech.say(Talk.V('{happy}W-why are you staring? {pause}{love}...hehe.', '{flat}You are staring. {pause}I am better at this than you.'), { kind: 'news', key: 'stare' });
+      Feel.show('shy', { gap: 0 });
+    },
+    cramped() {
+      Speech.say(Talk.V("{worried}Hey! {pause}It's getting cramped in here!", '{flat}This window is now too small. {pause}I hope you are pleased.'), { kind: 'news', key: 'cramped' });
+    },
+    called() {
+      Mascot.flash('happy', 1150);
+      Speech.say(pick(Talk.V(['{shine}You called?', '{shine}Yes? {happy}Did somebody say my name?'], ['{flat}She is not here. {pause}Type my name next time.', '{flat}Wrong camera.'])), { kind: 'news', key: 'called', interrupt: true });
+    },
+    woke() {
+      setTimeout(() => Speech.say(pick(Talk.V(["{worried}I wasn't sleeping! {pause}{wink}...okay, maybe a little.", "{worried}Huh? What? {pause}{happy}Oh, it's you! Hi!"], ['{shock}I was not asleep. {pause}{flat}I was saving power. Yours.', '{flat}You were gone for a while. {pause}I counted.'])), { kind: 'news', key: 'doze' }), 700);
+    },
+    // (the dev version's: nods off, and something to work on)
+    doze: () => devWords.doze(),
+    work: () => devWords.work(),
+  };
   // too many pokes
   let pokes = [];
   Mascot.on((what, el) => {
-    if (el.id !== 'mascot' || (what !== 'pet' && what !== 'love' && what !== 'dizzy')) return;
+    if (el.id !== 'mascot' || !['pet', 'love', 'dizzy', 'huff'].includes(what)) return;
     const now = Date.now();
     pokes = pokes.filter((t) => now - t < 12000);
     pokes.push(now);
-    if (pokes.length >= 15) { pokes = []; Speech.say("{worried}Okay, okay! {pause}{wink}I'm telling HR.", { kind: 'news', key: 'pokes' }); Events.achieve('pokes'); }
+    if (pokes.length >= 15) { pokes = []; moments.pokes(); Events.achieve('pokes'); }
     if (what === 'dizzy') Events.achieve('dizzy');
   });
 
@@ -440,7 +460,7 @@
     stareTimer = setTimeout(() => {
       if (stared || !Events.calm()) return;
       stared = true;
-      Speech.say('{happy}W-why are you staring? {pause}{love}...hehe.', { kind: 'news', key: 'stare' });
+      moments.stare();
       Events.achieve('stare');
     }, 4000);
   }, { passive: true });
@@ -450,7 +470,7 @@
   addEventListener('resize', () => {
     if (cramped || innerWidth > 860 || Events.running) return;
     cramped = true;
-    Speech.say("{worried}Hey! {pause}It's getting cramped in here!", { kind: 'news', key: 'cramped' });
+    moments.cramped();
     Events.achieve('cramped');
   });
 
@@ -477,11 +497,12 @@
     if (state.dev) for (const [word, fn] of Object.entries(devWords)) if (typed.endsWith(word)) { typed = ''; fn(); return; }
     if (typed.endsWith('snappy') && Date.now() - calledAt > 20000) {
       calledAt = Date.now();
-      Mascot.flash('happy', 1150);
-      Speech.say(pick(['{shine}You called?', '{shine}Yes? {happy}Did somebody say my name?']), { kind: 'news', key: 'called', interrupt: true });
+      moments.called();
       Events.achieve('called');
     }
+    // the Program, too, though she'd never admit it
+    if (typed.endsWith('program')) { typed = ''; Visits.come('called'); }
   });
 
-  window.Life = { opened, wake, found: (id) => Events.achieve(id), MAID };
+  window.Life = { opened, wake, moments, found: (id) => Events.achieve(id), MAID };
 })();

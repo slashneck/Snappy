@@ -389,8 +389,8 @@
   skin('cutcontent', {
     outfit: 'skin3d', look: '3d', name: '3D', markup: SOLID, title: 'Cut Content', hint: 'Make her prove she is not slop. Then stay for the leftovers.',
     replay: () => Speech.say('{shine}Still 3D. {pause}{smug}Still not slop.', { kind: 'news' }),
-    popup: { bg: '#f6f3ff', ink: '#2a2340', sub: '#6f63a0', error: '#b3263a', edge: '#b9a8f0', font: 'Segoe UI Black', bold: false, radius: 16, depth: '#b3a3e8' },
-    strips: { clip: `${S3}pop-clip.webp`, working: `${S3}pop-working.webp`, happy: `${S3}pop-happy.webp`, error: `${S3}pop-error.webp` },
+    popup: { bg: '#f6f3ff', ink: '#2a2340', sub: '#6f63a0', error: '#b3263a', edge: '#b9a8f0', font: 'Segoe UI', bold: true, radius: 16, depth: '#957edb' },
+    strips: { clip: `${S3}pop-clip.webp`, working: `${S3}pop-working.webp`, happy: `${S3}pop-happy.webp`, error: `${S3}pop-error.webp`, rest: `${S3}pop-rest.webp` },
   });
   // The big her (no clips yet, and in the wardrobe) stands still with all her faces, like the little one, and
   // clicking her does nothing else: she's for spinning. Grab her and she turns (a video of her turning a degree a

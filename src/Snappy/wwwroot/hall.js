@@ -14,6 +14,7 @@
   const dayNumber = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
   // the same shuffle every time, walked two games a day
   function rotation() {
+    if (Events.unlocked) return Events.arcade; // (the dev version: all of them, as often as you like)
     const pending = Events.arcade.filter((d) => d.ending && !Events.has(d.id)).slice(0, PER_DAY);
     const games = Events.arcade.filter((d) => !d.ending);
     const need = PER_DAY - pending.length;
@@ -26,6 +27,7 @@
     return [...pending, ...Array.from({ length: need }, (_, i) => order[(start + i) % order.length])];
   }
   function played() {
+    if (Events.unlocked) return [];
     try {
       const saved = JSON.parse(store.get('snappy.arcade.today') || '{}');
       return saved.day === dayNumber() ? saved.ids || [] : [];
@@ -101,7 +103,7 @@
   setInterval(() => {
     if (store.get('snappy.arcade.told') || button.hidden || !Events.calm?.() || !Speech.enabled || Speech.waiting) return;
     store.set('snappy.arcade.told', '1');
-    Speech.say(['{shine}Psst! {pause}I opened an arcade.', '{wink}Two games a day, one try each. {pause}The little controller next to my name.'], {
+    Speech.say(Talk.V(['{shine}Psst! {pause}I opened an arcade.', '{wink}Two games a day, one try each. {pause}The little controller next to my name.'], ['Snappy opened an arcade. {pause}{flat}Nobody asked me.', 'Two games a day, one try each. The controller next to the name.']), {
       kind: 'news', key: 'arcade', action: { label: 'Show me', fn: open },
     });
   }, 20000);

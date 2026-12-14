@@ -55,6 +55,7 @@
     box.innerHTML = '<div class="program-label"><i></i>PROGRAM</div><div class="program-text"></div>';
     document.body.append(el, box);
     const eye = el.querySelector('.program-eye');
+    ProgramEye.panel(el);
     const text = box.querySelector('.program-text');
     let shown = false;
     const pulse = () => { eye.classList.remove('pulse'); void eye.offsetWidth; eye.classList.add('pulse'); };
@@ -71,12 +72,20 @@
       box.style.top = `${Math.round(top)}px`;
     };
     // its expressions, as cues in its lines like hers: {annoyed} half shuts the eyelid, {wide} opens it right up
-    const face = (f) => { el.classList.toggle('annoyed', f === 'annoyed'); el.classList.toggle('wide', f === 'wide'); };
-    const appear = async () => {
+    const face = (f) => { el.classList.toggle('annoyed', f === 'annoyed'); el.classList.toggle('wide', f === 'wide'); el.dataset.face = f || ''; el.classList.toggle('warm', f === 'flustered'); };
+    // The first time in a story she comes down calmly. After that it goes by the moment: from the top, fast, when something
+    // can't wait (or annoys her), otherwise she's just there.
+    const appear = async (mood, alert) => {
       if (shown) return;
       shown = true;
-      Speech.tune('scan', 0.6);
+      ctx.programs = (ctx.programs || 0) + 1;
+      const by = alert || ['annoyed', 'angry', 'wide'].includes(mood) ? 'drop' : ctx.programs > 1 || ['soft', 'smug', 'sad', 'flustered'].includes(mood) ? 'pop' : '';
+      Speech.tune(by === 'drop' ? 'whoosh' : 'scan', 0.6);
       void el.offsetWidth;
+      if (by) {
+        el.classList.add(`by-${by}`);
+        setTimeout(() => el.classList.remove(`by-${by}`), 700);
+      }
       el.classList.add('in');
       await ctx.wait(420);
     };
@@ -85,7 +94,7 @@
       face,
       async say(line, { hold, alert = false, near } = {}) {
         ctx.check();
-        await appear();
+        await appear(line.match(/^\{([a-z]+)\}/)?.[1], alert);
         el.classList.toggle('alert', alert);
         box.classList.toggle('alert', alert);
         // the text is laid out before the box pops, so it never changes size while it types (and a line that starts
@@ -135,10 +144,14 @@
       // where the eye looks, -1 to 1
       look(x) { eye.style.setProperty('--px', `${Math.max(-1, Math.min(1, x)) * 7}px`); },
       async leave() {
+        // her words fade first, then she goes
+        const spoke = box.classList.contains('in');
+        box.classList.add('going');
         box.classList.remove('in');
+        if (spoke) await wait(260);
         el.classList.remove('in');
         el.classList.add('out');
-        await wait(500);
+        await wait(620);
         el.remove();
         box.remove();
       },

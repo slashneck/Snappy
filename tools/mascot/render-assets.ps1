@@ -17,6 +17,7 @@ try {
 
     $ico = Join-Path $PSScriptRoot 'build_ico.py'
     python $ico (Join-Path $assets 'snappy.ico') (Get-ChildItem $out -Filter 'icon-*.png').FullName
+    python (Join-Path $PSScriptRoot 'tray.py') $out
     foreach ($state in 'recording', 'paused', 'saving', 'idle') {
         python $ico (Join-Path $assets "tray-$state.ico") (Get-ChildItem $out -Filter "tray-$state-*.png").FullName
     }

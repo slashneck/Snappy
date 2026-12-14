@@ -1,4 +1,4 @@
-// Renders Snappy mascot assets (icons, tray states, overlay animation strips) with headless Edge.
+// Renders Snappy mascot assets (app icon, overlay animation strips; the tray icons are tray.py) with headless Edge.
 // Run via render-assets.ps1 (serves the repo root on :5178).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -57,22 +57,8 @@ for (const s of [256, 128, 64, 48, 40, 32, 24, 20, 16]) {
   await capture(`icon-${s}`, s, s, `renderIcon({ mood: 'idle', size: ${s}, classes: ${iconClasses(s)}, viewBox: '${ICON_VIEW}', lx: 0.15, ly: 0.1 })`);
 }
 
-const trayStates = {
-  recording: { mood: 'recording', badge: '#ff3b30' },
-  paused: { mood: 'paused', badge: null },
-  saving: { mood: 'happy', badge: null, t: 400 },
-  idle: { mood: 'idle', badge: null },
-};
-for (const [state, cfg] of Object.entries(trayStates)) {
-  for (const s of [16, 20, 24, 32, 40, 48]) {
-    const badge = cfg.badge ? `'${cfg.badge}'` : 'null';
-    await capture(`tray-${state}-${s}`, s, s,
-      `renderIcon({ mood: '${cfg.mood}', size: ${s}, classes: ${iconClasses(s)}, viewBox: '${ICON_VIEW}', t: ${cfg.t || 0}, badge: ${badge} })`);
-  }
-}
-
 // Overlay animation strips (30 fps, 128 px cells)
-const sheets = { clip: ['clipping', 27], working: ['working', 36], happy: ['happy', 35], error: ['error', 39] };
+const sheets = { clip: ['clipping', 27], working: ['working', 36], happy: ['happy', 35], error: ['error', 39], rest: ['rest', 18] };
 const meta = {};
 for (const [name, [mood, frames]] of Object.entries(sheets)) {
   const size = 128, cols = 13;

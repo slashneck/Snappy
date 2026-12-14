@@ -15,7 +15,7 @@ internal static class OverlayOutfit
     private sealed record Meta(string Key, long Until, string Voice = "", PopupStyle? Style = null);
 
     /// <summary>A skin's own pop-up: bubble colours (#rrggbb), font, corner radius, and what it says instead of Snappy
-    /// (any line left out stays hers). Depth gives the lettering a solid edge in that colour, as if cut from something.</summary>
+    /// (any line left out stays hers). Depth makes the bubble a thick block with sides in that colour.</summary>
     public sealed record PopupStyle(string Bg, string Ink, string Sub, string Error, string? Edge, string Font, bool Bold, double Radius,
         string? Saving, string[]? Saved, string? Failed, string? Shiny, string? Screenshot, string? Moment, string? Depth = null);
 

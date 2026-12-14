@@ -130,11 +130,12 @@ const Screens = (() => {
     if (!b) return;
     view = b.dataset.view;
     localStorage.setItem(KEY, view);
-    // (the switch always wins: whatever the editor was showing lets go, see onSwitch)
-    forced = null;
+    // (the switch always wins: whatever the editor was showing lets go)
     api.onSwitch?.();
+    forced = null;
     layout();
     renderSwitch();
+    document.dispatchEvent(new CustomEvent('snappy:changed'));
   });
 
   // The editor's say: null gives the view back to the switch, '' shows only the main screen (cropping measures it),
@@ -145,7 +146,11 @@ const Screens = (() => {
     renderSwitch();
   }
 
-  const api = { attach, release, pick, separate, onSwitch: null };
+  const api = {
+    attach, release, pick, separate, onSwitch: null,
+    // the one screen in view ('' the main one), null with all of them side by side or nothing to switch
+    get showing() { const v = shownView(); return !wins.length || v === 'side' ? null : v; },
+  };
   return api;
 })();
 window.Screens = Screens;

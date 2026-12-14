@@ -1195,6 +1195,7 @@
       <div class="vx-progress" hidden><i></i><span></span></div>
       <div class="modal-actions"><button class="btn ghost" data-x>Cancel</button><button class="btn" data-go>Export</button></div></div>`;
     document.body.appendChild(el);
+    Feel.perch(el);
     let size = 1080, quality = 'high', busy = false;
     const close = () => { if (!busy) el.remove(); };
     el.addEventListener('click', async (e) => {
@@ -1212,6 +1213,7 @@
           const out = await snappy.call('project.export', { id: ve.id, json: JSON.stringify(ve.p), size, quality, clips: clipPaths() });
           busy = false;
           el.remove();
+          Feel.exported(Infinity);
           toast({ kind: 'success', title: 'Your video is ready', sub: 'It is in your clips, in the Videos folder.' });
           await refreshLibrary?.();
           void out;

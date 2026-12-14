@@ -111,7 +111,7 @@ $source = Join-Path $dist "Snappy-$version-source"
 New-Item -ItemType Directory $source | Out-Null
 Copy-Item '.gitignore', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md', 'build-release.ps1' $source
 foreach ($dir in 'src', 'tools') {
-    robocopy $dir (Join-Path $source $dir) /E /XD bin obj node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy $dir (Join-Path $source $dir) /E /XD bin obj node_modules (Join-Path $PSScriptRoot 'src\Snappy\wwwroot\dev') /XF dev-copy.ps1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying $dir failed" }
 }
 $global:LASTEXITCODE = 0

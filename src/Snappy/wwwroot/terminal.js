@@ -11,7 +11,7 @@
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* fine */ } },
   };
-  const unlocked = () => !!state.settings?.developerMode;
+  const unlocked = () => !!state.settings?.developerMode || Events.unlocked;
   // the Program took the button away once: from then on it's only there in developer mode
   const taken = () => store.get('snappy.term.taken') === '1';
   async function developer() {
@@ -650,5 +650,8 @@
   cmd(['thank you', 'thanks', 'ty'], '', () => { she('{love}Aww. {pause}You\'re welcome!'); return say(['you\'re welcome :)', 'ok']); }, H);
 
   // nothing starts on its own while you're typing, and the >_ key stays out of the way of games and stories
-  window.Terminal = { open: false, show: open, close, refresh: refreshButton, found: () => taken() || unlocked(), chat, hints, cmd, print, button: action };
+  window.Terminal = { open: false, show: open, close, refresh: refreshButton, found: () => taken() || unlocked(), chat, hints, cmd, print, button: action,
+    // for the dev version: every word it knows, and saying one of them
+    get words() { return [...new Set([...COMMANDS.values()].map((c) => c.name))].map((name) => ({ name, hidden: COMMANDS.get(name)?.hidden })); },
+    async type(text) { if (!panel) open(); await wait(350); print([[`${promptText()} ${text}`, 'cmd']], 0); await run(text); } };
 })();

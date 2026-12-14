@@ -39,7 +39,10 @@
     game: { name: 'Game', group: 'Games' },
   };
   const defs = new Map();
-  const has = (id) => store.get(`snappy.ach.${id}`) === '1';
+  const earned = (id) => store.get(`snappy.ach.${id}`) === '1';
+  // (the dev version starts with everything found; its dev tool can switch that off)
+  const unlocked = () => { try { return !!state.dev && store.get('snappy.dev.unlocked') !== '0'; } catch { return false; } };
+  const has = (id) => earned(id) || unlocked();
   let current = null;
 
   // a skipped event leaves promises behind that nobody waits for anymore
@@ -497,7 +500,7 @@
     const voice = o?.skin || '';
     // a skin can bring its own bubble and lines for the pop-up: colours, font, and what it says
     const style = (markup && o.popup) || null;
-    const key = markup ? `${state.version}:${hash(markup + JSON.stringify(style) + JSON.stringify(o.strips || null))}:${until}:${voice}` : '';
+    const key = markup ? `${state.version}:r3:${hash(markup + JSON.stringify(style) + JSON.stringify(o.strips || null))}:${until}:${voice}` : '';
     if (key === popupKey) return;
     popupKey = key;
     try {
@@ -687,7 +690,7 @@
 
   function achieve(id) {
     const def = defs.get(id);
-    if (!def || def.system || has(id)) return false;
+    if (!def || def.system || earned(id)) return false;
     store.set(`snappy.ach.${id}`, '1');
     setTimeout(() => showToast(def), def.run && !def.quick ? 650 : 1300);
     return true;
@@ -830,9 +833,9 @@
     };
     // (without her voice there's nobody to ask: it just starts)
     if (!Speech.enabled) { go(); return; }
-    Speech.say(pending.text, {
+    Speech.say(Talk.V(pending.text, '{flat}Snappy left an envelope. {pause}It says "adventure". {pause}I am only delivering it.'), {
       kind: 'news', key: 'invite', force: true, interrupt: true,
-      actions: [{ label: "Let's go", fn: go }, { label: 'Later', fn: () => Speech.say('{wink}Okay! {pause}It will be right here.', { kind: 'news' }) }],
+      actions: [{ label: "Let's go", fn: go }, { label: 'Later', fn: () => Speech.say(Talk.V('{wink}Okay! {pause}It will be right here.', 'A sensible decision.'), { kind: 'news' }) }],
     });
   }
   // one offered before the app was closed is still there
@@ -874,6 +877,9 @@
     get aftermaths() { return [...aftermaths.values()].filter((m) => has(m.id) && m.label); },
     // after a change in Settings (picked: the aftermath picker itself, which then wins over what happened before)
     remark(picked = false) { if (picked) store.set('snappy.after.picked', String(Date.now())); marked = null; mark(); },
+    get unlocked() { return unlocked(); },
+    // every story, game and surprise there is
+    get all() { return [...defs.values()]; },
     // the arcade's games, in the order they were defined
     get arcade() { return [...defs.values()].filter((d) => d.arcade); },
     get count() { return [...defs.values()].filter((d) => !d.system && has(d.id)).length; },

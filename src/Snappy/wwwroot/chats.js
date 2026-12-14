@@ -431,7 +431,7 @@
   // she's cross or sad, and it opens up on every word (events.css picks one by her expression)
   const W = (d) => `<path d="${d}" fill="none" stroke="#0a0a0a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
   const OMEGA = 'M86 150 Q93 160 100 151 Q107 160 114 150';
-  const CAT_MOUTH = `<g class="cg-cat"><g class="cg-set">
+  const CAT_MOUTH = `<g class="cg-cat" data-ride="face"><g class="cg-set">
     <g class="cg-m cg-base">${W(OMEGA)}</g>
     <g class="cg-m cg-blep"><path d="M94.5 154 Q94 167 100 167 Q106 167 105.5 154 Z" fill="#ff8fa6" stroke="#0a0a0a" stroke-width="3.5" stroke-linejoin="round"/>
       <path d="M100 157 V162" stroke="#e0607c" stroke-width="2" stroke-linecap="round"/>${W(OMEGA)}</g>
@@ -439,13 +439,28 @@
     <g class="cg-m cg-pout">${W('M86 159 Q93 149 100 158 Q107 149 114 159')}</g></g>
     <g class="cg-m cg-open"><path d="M88 151 Q94 159 100 152 Q106 159 112 151 Q111 169 100 170 Q89 169 88 151 Z" fill="#2a1418" stroke="#0a0a0a" stroke-width="4.5" stroke-linejoin="round"/>
       <path d="M92.5 164 Q100 159 107.5 164 Q105 169 100 169 Q95 169 92.5 164 Z" fill="#ff8fa6"/>${W(OMEGA)}</g></g>`;
-  // (the ears go behind her, so they grow out from under her outline; each one twitches, perks up, droops or
-  // flattens on its own)
-  const ear = (x, rot, side) => `<g transform="translate(${x} 68) rotate(${rot}) scale(.92)"><g class="cg-ear ${side}">
-    <path d="M-24 0 Q-17 -36 -5 -48 Q0 -52 5 -48 Q17 -36 24 0 Z" fill="#f4f4f4" stroke="#0a0a0a" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M-12 -6 Q-8 -28 0 -36 Q8 -28 12 -6 Z" fill="#ffb3c4"/></g></g>`;
-  const EARS = `<g class="cg-ears">${ear(36, -16, 'l')}${ear(164, 16, 'r')}</g>`;
-  const CAT = `${CAT_MOUTH}<!--behind-->${EARS}`;
+  // (the ears go behind her, so they grow out from under her outline. The outer group is how she holds an ear, by mood
+  // and by where she's looking; the inner one is the twitch now and then. Each ear goes on a good way down behind her,
+  // so however far it tilts it never comes off)
+  const ear = (x, rot, side) => `<g data-ride="${x} 62"><g transform="translate(${x} 68) rotate(${rot}) scale(.92)"><g class="cg-ear ${side}"><g class="cg-flick">
+    <path d="M-24 2 Q-17 -36 -5 -48 Q0 -52 5 -48 Q17 -36 24 2 L23 32 H-23 Z" fill="#f4f4f4" stroke="#0a0a0a" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M-13 -4 Q-9 -28 0 -38 Q9 -28 13 -4 Z" fill="#ffb3c4"/>
+    <path class="m-tiny-hide" d="M-14 -6 L-9 -25 L-5 -17 L0 -29 L5 -17 L9 -25 L14 -6 Z" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="2" stroke-linejoin="round"/></g></g></g></g>`;
+  // her tail bends as one line (events.css morphs its shape); an ink line under a white one gives it its outline
+  const TAIL_D = 'M164 170 C196 176 206 160 201 138 C197 120 204 106 214 110';
+  const TAIL = `<g class="cg-tail" data-ride="180 165" fill="none" stroke-linecap="round"><path class="cg-tail-ink" d="${TAIL_D}" stroke="#0a0a0a" stroke-width="25"/><path class="cg-tail-fur" d="${TAIL_D}" stroke="#f4f4f4" stroke-width="13"/></g>`;
+  const whiskers = (side) => `<g class="cg-whiskers ${side}" fill="none" stroke="#0a0a0a" stroke-width="3.6" stroke-linecap="round">${
+    (side === 'l' ? ['M32 133 Q16 128 -2 129', 'M31 143 Q15 143 -3 149'] : ['M168 133 Q184 128 202 129', 'M169 143 Q185 143 203 149']).map((d) => `<path d="${d}"/>`).join('')}</g>`;
+  const paw = (x, side) => `<g data-ride="${x} 170"><g class="cg-paw ${side}"><path d="M${x - 13} 178 C${x - 16} 158 ${x + 16} 158 ${x + 13} 178 C${x + 11} 187 ${x - 11} 187 ${x - 13} 178 Z" fill="#f4f4f4" stroke="#0a0a0a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M${x - 4.5} 166 V172 M${x + 4.5} 166 V172" fill="none" stroke="#0a0a0a" stroke-width="3" stroke-linecap="round"/></g></g>`;
+  // the paw she washes herself with: an arm that bends as one line, and the paw on the end of it (act-groom)
+  const GROOM = `<g class="cg-groom" data-ride="130 130" fill="none" stroke-linecap="round"><path class="cg-arm" d="M154 184 Q150 182 148 176" stroke="#0a0a0a" stroke-width="27"/><g class="cg-mitt"><ellipse rx="18.5" ry="17.5" fill="#0a0a0a"/></g>
+    <path class="cg-arm" d="M154 184 Q150 182 148 176" stroke="#f4f4f4" stroke-width="17"/><g class="cg-mitt"><ellipse rx="13.5" ry="12.5" fill="#f4f4f4"/><path d="M-4.5 -11 V-4.5 M4.5 -11 V-4.5" stroke="#0a0a0a" stroke-width="3"/></g></g>`;
+  const CAT = `<g class="cg-tabby m-tiny-hide" data-ride="100 66" fill="none" stroke="#c9c4c0" stroke-width="5" stroke-linecap="round"><path d="M88 64 V71"/><path d="M100 64 V77"/><path d="M112 64 V71"/></g>
+    <g class="m-tiny-hide" data-ride="face">${whiskers('l')}${whiskers('r')}</g>${CAT_MOUTH}
+    <g class="cg-collar" data-ride="100 178"><path d="M42 179 Q100 187 158 179" fill="none" stroke="#0a0a0a" stroke-width="12" stroke-linecap="round"/><path d="M42 179 Q100 187 158 179" fill="none" stroke="#ff5d7a" stroke-width="6" stroke-linecap="round"/>
+      <g class="cg-bell"><circle cx="100" cy="188" r="9.5" fill="#ffd23f" stroke="#0a0a0a" stroke-width="4"/><path d="M91.5 186.5 H108.5" stroke="#0a0a0a" stroke-width="2.6"/><circle cx="100" cy="191.5" r="2" fill="#0a0a0a"/></g></g>
+    ${paw(52, 'l')}${paw(148, 'r')}${GROOM}<!--behind-->${TAIL}<g class="cg-ears">${ear(36, -16, 'l')}${ear(164, 16, 'r')}</g>`;
   const slot = () => document.getElementById('mascot');
   Events.define('catgirl', {
     tier: 'uncommon', title: 'Purrfectly Normal', hint: 'There is one word she really does not want to hear.', hidden: () => true,
@@ -1264,7 +1279,12 @@
   // above her head, clear of the shutter button at the top left)
   const HALO = `<g class="cg-halo"><ellipse cx="100" cy="22" rx="36" ry="9" fill="none" stroke="#ffe48a" stroke-width="12" opacity=".35"/>
     <ellipse cx="100" cy="22" rx="36" ry="9" fill="none" stroke="#ffcc33" stroke-width="6"/>
-    <ellipse cx="100" cy="20.5" rx="34" ry="7" fill="none" stroke="#fff6c8" stroke-width="2" opacity=".85"/></g>`;
+    <ellipse cx="100" cy="20.5" rx="34" ry="7" fill="none" stroke="#fff6c8" stroke-width="2" opacity=".85"/></g>
+    <g class="cg-motes" fill="#fff3b8">${[[-6, 150, 0], [12, 190, .9], [-14, 100, .45], [206, 156, 1.3], [192, 192, .25], [214, 104, 1.5], [60, 202, 1.1], [140, 204, .6]].map(([x, y, wait]) => `<path style="--w: ${wait}s" d="M${x} ${y - 11} Q${x} ${y} ${x + 8} ${y} Q${x} ${y} ${x} ${y + 11} Q${x} ${y} ${x - 8} ${y} Q${x} ${y} ${x} ${y - 11} Z"/>`).join('')}</g>
+    <!--behind--><g class="cg-aura"><defs><radialGradient id="cg-light" gradientUnits="userSpaceOnUse" cx="100" cy="112" r="128"><stop offset="0" stop-color="#fff6c8"/><stop offset=".55" stop-color="#ffe07a" stop-opacity=".75"/><stop offset="1" stop-color="#ffcc33" stop-opacity="0"/></radialGradient></defs>
+      <circle class="cg-glow" cx="100" cy="112" r="128" fill="url(#cg-light)" opacity=".55"/>
+      <g class="cg-rays" fill="url(#cg-light)">${Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2, w = i % 2 ? 0.075 : 0.13, p = (t) => `${(100 + Math.cos(t) * 128).toFixed(1)} ${(112 + Math.sin(t) * 128).toFixed(1)}`; return `<path d="M100 112 L${p(a - w)} L${p(a + w)} Z"/>`; }).join('')}</g>
+      <circle class="cg-ringout" cx="100" cy="112" r="96" fill="none" stroke="#fff3b8" stroke-width="5"/></g>`;
   Events.define('saint', {
     tier: 'uncommon', title: 'Certified Pure', hint: 'Claude has a test. One of them passes it.', hidden: () => true,
     replay: () => Speech.say('{shine}Still pure. {pause}{smug}Still a saint.', { kind: 'news' }),

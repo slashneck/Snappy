@@ -54,38 +54,49 @@ public static class Installation
 
         StopOtherInstances(installDir);
         try { Autostart.Apply(false); } catch { }
-        foreach (string shortcut in new[]
-                 {
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Snappy.lnk"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Snappy.lnk"),
-                 })
+        if (!AppPaths.IsIsolatedTestRun) // test runs never touch the real shortcuts and "Installed apps" list
         {
-            try { File.Delete(shortcut); } catch { }
+            foreach (string shortcut in new[]
+                     {
+                         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Snappy.lnk"),
+                         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Snappy.lnk"),
+                     })
+            {
+                try { File.Delete(shortcut); } catch { }
+            }
+            try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch { }
         }
-        try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch { }
-
-        string self = Environment.ProcessPath ?? Path.Combine(installDir, "Snappy.exe");
-        foreach (string rel in Updater.ReadManifest(installDir))
-        {
-            string path = Path.Combine(installDir, rel);
-            if (!path.Equals(self, StringComparison.OrdinalIgnoreCase)) Updater.DeleteWithRetry(path);
-        }
-        Updater.DeleteWithRetry(Path.Combine(installDir, Updater.ManifestName));
-        Updater.RemoveEmptyFolders(installDir);
 
         // Caches only (thumbnails, previews, the WebView profile). Settings live in the roaming folder and stay.
         try { Directory.Delete(AppPaths.LocalDataDir, recursive: true); } catch { }
 
         DarkDialog.Ask("Snappy is uninstalled", $"Your clips are still in {settings.ClipsFolder}.", "OK", null);
 
-        // The running exe can't delete itself, so a short-lived cmd removes it and the then empty folder.
-        Process.Start(new ProcessStartInfo("cmd.exe",
-            $"/c ping 127.0.0.1 -n 3 >nul & del /f /q \"{self}\" & rd \"{installDir}\"")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        });
+        DeleteAfterExit(installDir);
         return 0;
+    }
+
+    /// <summary>
+    /// A short-lived script waits until this program has ended, then removes its files and itself. Folders only go when they are empty.
+    /// Nothing is deleted before that: loaded libraries are locked, and .NET may still need one it hasn't loaded yet.
+    /// </summary>
+    private static void DeleteAfterExit(string installDir)
+    {
+        var files = Updater.ReadManifest(installDir).Append(Updater.ManifestName).Select(rel => Path.Combine(installDir, rel)).ToList();
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { installDir };
+        foreach (string file in files)
+            for (string dir = Path.GetDirectoryName(file)!; dir.Length > installDir.Length; dir = Path.GetDirectoryName(dir)!) folders.Add(dir);
+
+        static string Quote(string path) => "\"" + path.Replace("%", "%%") + "\"";
+        var lines = new List<string> { "@echo off", "chcp 65001 >nul", "cd /d \"%TEMP%\"", "set tries=0", ":again", "if %tries% geq 20 goto folders", "set /a tries+=1", "ping 127.0.0.1 -n 2 >nul" };
+        lines.AddRange(files.Select(f => $"del /f /q {Quote(f)} 2>nul"));
+        lines.AddRange(files.Select(f => $"if exist {Quote(f)} goto again"));
+        lines.Add(":folders");
+        lines.AddRange(folders.OrderByDescending(d => d.Length).Select(d => $"rd {Quote(d)} 2>nul"));
+        lines.Add("(goto) 2>nul & del \"%~f0\"");
+        string script = Path.Combine(Path.GetTempPath(), $"snappy-uninstall-{Environment.ProcessId}.cmd");
+        File.WriteAllText(script, string.Join("\r\n", lines) + "\r\n", new System.Text.UTF8Encoding(false));
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/d /s /c \"\"{script}\"\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() });
     }
 
     private static void StopOtherInstances(string installDir)

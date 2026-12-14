@@ -1,6 +1,6 @@
 /* Full reskins (skins.js): a whole new body drawn behind her face, or instead of it. While one is on, her own body,
    shutter, viewfinder and record light step aside, and so does her face when the skin brings its own. */
-.mascot:has(.sk-body) .m-talk > :is(.m-shutter, rect, .m-rec) { visibility: hidden; }
+.mascot:has(.sk-body) .m-talk > :is(.m-j-shutter, .m-j-view, .m-j-rec, .m-body, .m-body-bend) { visibility: hidden !important; }
 .mascot:has(.sk-noface) .m-face { visibility: hidden; }
 
 /* her eyelids (angry, sad) are painted in her own white: on a new body they take its colour */
@@ -57,9 +57,10 @@
 @keyframes sk8-blink { 0%, 94% { opacity: 1; } 95%, 97% { opacity: 0; } }
 .mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"]) .sk8-open,
 .mascot:is([data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"], [data-eyes="sad"]) .sk8-open,
-.mascot:is([data-eyes="shock"], [data-eyes="heart"], [data-eyes="angry"], [data-eyes="wince"], [data-eyes="dizzy"], [data-eyes="ew"]) .sk8-open { opacity: 0; animation: none; }
-.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"]) .sk8-happy { opacity: 1; }
-.mascot:is([data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"], [data-eyes="sad"]) .sk8-closed { opacity: 1; }
+.mascot:is([data-eyes="shock"], [data-eyes="heart"], [data-eyes="angry"], [data-eyes="wince"], [data-eyes="dizzy"], [data-eyes="ew"]) .sk8-open,
+.mascot:is([data-eyes="laugh"], [data-eyes="cry"], [data-eyes="proud"], [data-eyes="star"], [data-eyes="shy"], [data-eyes="sus"], [data-eyes="sleepy"]) .sk8-open { opacity: 0; animation: none; }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"], [data-eyes="laugh"], [data-eyes="proud"], [data-eyes="star"]) .sk8-happy { opacity: 1; }
+.mascot:is([data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"], [data-eyes="sad"], [data-eyes="cry"], [data-eyes="shy"], [data-eyes="sus"], [data-eyes="sleepy"]) .sk8-closed { opacity: 1; }
 .mascot[data-eyes="shock"] .sk8-shock { opacity: 1; }
 .mascot[data-eyes="heart"] .sk8-heart { opacity: 1; }
 .mascot:is([data-eyes="angry"], [data-eyes="wince"], [data-eyes="dizzy"], [data-eyes="ew"]) .sk8-x { opacity: 1; }
@@ -93,9 +94,10 @@
 .skc-e { opacity: 0; }
 .skc-open { opacity: 1; }
 .mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"], [data-eyes="heart"], [data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"],
-  [data-eyes="sad"], [data-eyes="shock"], [data-eyes="angry"], [data-eyes="wince"], [data-eyes="dizzy"], [data-eyes="ew"]) .skc-open { opacity: 0; }
-.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"], [data-eyes="heart"]) .skc-happy { opacity: 1; }
-.mascot:is([data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"], [data-eyes="sad"]) .skc-flat { opacity: 1; }
+  [data-eyes="sad"], [data-eyes="shock"], [data-eyes="angry"], [data-eyes="wince"], [data-eyes="dizzy"], [data-eyes="ew"],
+  [data-eyes="laugh"], [data-eyes="cry"], [data-eyes="proud"], [data-eyes="star"], [data-eyes="shy"], [data-eyes="sus"], [data-eyes="sleepy"]) .skc-open { opacity: 0; }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="wink"], [data-eyes="heart"], [data-eyes="laugh"], [data-eyes="proud"], [data-eyes="star"]) .skc-happy { opacity: 1; }
+.mascot:is([data-eyes="sleep"], [data-eyes="flat"], [data-eyes="smug"], [data-eyes="sad"], [data-eyes="cry"], [data-eyes="shy"], [data-eyes="sus"], [data-eyes="sleepy"]) .skc-flat { opacity: 1; }
 .mascot[data-eyes="shock"] .skc-shock { opacity: 1; }
 .mascot:is([data-eyes="angry"], [data-eyes="ew"]) .skc-angry { opacity: 1; }
 .mascot:is([data-eyes="wince"], [data-eyes="dizzy"]) .skc-x { opacity: 1; }
@@ -130,11 +132,30 @@
 .mascot[data-eyes="sleep"] .sk-3d .s3-sleep,
 .mascot[data-eyes="wince"] .sk-3d .s3-wince,
 .mascot[data-eyes="dollar"] .sk-3d .s3-dollar,
-.mascot[data-eyes="ew"] .sk-3d .s3-ew { opacity: 1; }
+.mascot[data-eyes="ew"] .sk-3d .s3-ew,
+/* (no pictures of her emotes yet: the nearest look she has) */
+.mascot:is([data-eyes="laugh"], [data-eyes="proud"]) .sk-3d .s3-happy,
+.mascot[data-eyes="cry"] .sk-3d .s3-sad,
+.mascot[data-eyes="puppy"] .sk-3d .s3-joy,
+.mascot:is([data-eyes="shy"], [data-eyes="think"], [data-eyes="confused"]) .sk-3d .s3-open,
+.mascot[data-eyes="sus"] .sk-3d .s3-flat,
+.mascot[data-eyes="sleepy"] .sk-3d .s3-smug,
+.mascot[data-eyes="star"] .sk-3d .s3-shine { opacity: 1; }
 /* the loading spinner and the dizzy spiral turn in six steps, a picture each */
 .mascot[data-eyes="load"] .sk-3d .s3-load { animation: s3-sixth .8s calc(var(--i) * .8s / 6) infinite; }
 .mascot[data-eyes="dizzy"] .sk-3d .s3-dizzy { animation: s3-sixth .6s calc(var(--i) * .6s / 6) infinite; }
-@keyframes s3-sixth { 0%, 16.6% { opacity: 1; } 16.7%, 100% { opacity: 0; } }
+/* (each picture stays a moment longer than its turn, on top of the first one: there's never a moment without any) */
+.mascot[data-eyes="load"]:not(.blink, .swap) .sk-3d .s3-load[style="--i:0"], .mascot[data-eyes="dizzy"]:not(.blink, .swap) .sk-3d .s3-dizzy[style="--i:0"] { opacity: 1; animation: none; }
+@keyframes s3-sixth { 0%, 20% { opacity: 1; } 20.1%, 100% { opacity: 0; } }
+/* her face sits further right and a little turned: what's drawn on top goes where her eyes and cheeks are */
+.mascot:has(.sk-3d) .m-streams g { scale: 1 .68; }
+.mascot:has(.sk-3d) .m-streams g:first-child { translate: 26.6px 15px; }
+.mascot:has(.sk-3d) .m-streams g:last-child { translate: 7.3px 10px; }
+.mascot:has(.sk-3d) .m-shy-lines path:first-child { translate: 21.6px 4px; }
+.mascot:has(.sk-3d) .m-shy-lines path:last-child { translate: 11.9px -4.4px; }
+.mascot:has(.sk-3d) .m-tear { translate: 13px 0; }
+.mascot:has(.sk-3d) .m-dots { translate: 17px -3px; }
+.mascot:has(.sk-3d) .m-laugh-tear { display: none; }
 /* a blink, and every change of eyes behind one */
 .mascot:is(.blink, .swap) .sk-3d .s3 { opacity: 0; animation: none; }
 .mascot:is(.blink, .swap) .sk-3d .s3-blink { opacity: 1; }
@@ -143,7 +164,7 @@
 .mascot[data-mood="clipping"] .sk-3d .s3-wince { animation: m-clip-wince .9s linear both; }
 .mascot[data-mood="clipping"] .sk-3d .s3-happy { animation: m-clip-happy .9s linear both; }
 .sk-3d .s3-blush { opacity: 0; transition: opacity .25s; }
-.mascot:is([data-eyes="happy"], [data-eyes="heart"], [data-eyes="wink"], [data-eyes="joy"], [data-eyes="smug"], .pet, .love, .rub) .sk-3d .s3-blush:not(.s3-ew) { opacity: .95; }
+.mascot:is([data-eyes="happy"], [data-eyes="heart"], [data-eyes="wink"], [data-eyes="joy"], [data-eyes="smug"], [data-eyes="laugh"], [data-eyes="proud"], [data-eyes="star"], [data-eyes="puppy"], [data-eyes="shy"], .pet, .love, .rub) .sk-3d .s3-blush:not(.s3-ew) { opacity: .95; }
 .mascot[data-eyes="ew"] .sk-3d .s3-blush.s3-ew { opacity: .95; }
 .mascot[data-mood="clipping"] .sk-3d .s3-blush:not(.s3-ew) { animation: m-clip-happy .9s linear both; }
 /* the big one (no clips yet, the wardrobe) is for spinning: while she turns, a video of her turning takes over from
@@ -156,6 +177,24 @@
 .mascot.spin-only { cursor: grab; touch-action: none; }
 .mascot.spin-only.spinning { cursor: grabbing; }
 
+/* ---------- what their own moves need (motion.js, SPECIALS) ---------- */
+.mascot.act-vanish :is(.sk-ghost, .m-face) { opacity: 0; transition: opacity .55s ease-in; }
+.mascot.act-vanish .m-shadow, .mascot.act-appear .m-shadow { opacity: .05; transition: opacity .4s; }
+.mascot.act-appear :is(.sk-ghost, .m-face) { animation: sk-boo .5s ease-out both; }
+@keyframes sk-boo { 0% { opacity: 1; filter: drop-shadow(0 0 18px #cfe0ff); } 100% { opacity: 1; filter: drop-shadow(0 0 0 rgba(207, 224, 255, 0)); } }
+.mascot.act-photo .sk-instant .sk-flashbar, .mascot.act-flash .sk-disposable .sk-flashwin { animation: sk-flashbar .5s ease-out both; }
+.mascot.act-photo .sk-instant-front .sk-photo { animation: sk-photo-out .75s .25s cubic-bezier(.3, .7, .4, 1) both, sk-shake .19s 1.15s ease-in-out 5, sk-photo-in .25s 2.85s ease-in forwards; transform-box: fill-box; transform-origin: 50% 0; }
+.mascot.act-photo .sk-instant-front .sk-print { animation: sk-print 1.1s 1.1s ease-out both; }
+@keyframes sk-photo-in { from { transform: translateY(0); } to { transform: translateY(-56px); } }
+@keyframes sk-print { from { fill: #2a2a2a; } to { fill: #9fc2d9; } }
+.mascot.act-wind .sk-disposable .sk-ridges { animation: sk-wind .17s linear 7; }
+.mascot.act-coin .sk8-spark { opacity: 1; }
+.mascot.act-lag .m-face { filter: drop-shadow(6px 0 0 rgba(255, 42, 74, .9)) drop-shadow(-6px 0 0 rgba(42, 255, 234, .8)) !important; }
+.mascot.act-lag .sk-lag .sk-glitch rect { animation-duration: .35s; }
+.mascot.act-type .sk-claude .skc-type { animation: skc-type 1.35s steps(11) both; }
+.mascot.act-scan .pg-skin .pg-scan { animation: pg-scan 1s .1s ease-in-out 2 both; }
+.mascot.act-stache .dg-stache { animation: dg-twirl .3s ease-in-out 4 alternate; }
+
 /* ---------- their speech bubbles ---------- */
 .speech.as-ghost { background: rgba(236, 241, 255, .86); color: #47506d; font-style: italic; backdrop-filter: blur(4px); box-shadow: 0 0 26px rgba(190, 215, 255, .45), 0 10px 28px rgba(0, 0, 0, .35); }
 .speech.as-instant { background: #f6f0e1; color: #4a3b2a; font-family: "Courier New", Courier, monospace; font-weight: 700; box-shadow: 0 12px 26px rgba(0, 0, 0, .4), inset 0 0 0 4px #fffaf0, inset 0 0 0 5px #d8ccb0; }
@@ -166,9 +205,16 @@
 @keyframes sk-bubble-jitter { 0%, 100% { translate: 0 0; } 40% { translate: 2px 0; } 42% { translate: 0 0; } 77% { translate: -2px 1px; } 78% { translate: 0 0; } }
 .speech.as-claude { background: #1f1c19; color: #f0c6a6; font: 500 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
   box-shadow: 0 14px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(232, 149, 106, .35), 0 0 18px rgba(232, 149, 106, .15); }
-.speech.as-3d { background: linear-gradient(180deg, #fbf9ff, #ece6fa); color: #2a2340; font-weight: 800; letter-spacing: .01em;
-  text-shadow: 1px 1px 0 #c9bdf0, 2px 2px 0 #b3a3e8, 3px 3px 0 #9d89dd, 4px 4px 5px rgba(60, 40, 120, .25);
-  box-shadow: 0 2px 0 #d9cff5, 0 4px 0 #c4b6ee, 0 14px 28px rgba(40, 20, 90, .35); }
+.speech.as-3d { background: linear-gradient(180deg, #fdfcff, #ebe4fb); color: #1c1433; font-weight: 700;
+  border-radius: 18px; box-shadow: 1px 1px 0 #b9a6ef, 2px 2px 0 #b09ceb, 3px 3px 0 #a792e6, 4px 4px 0 #9d87e0, 5px 5px 0 #937cd9, 6px 6px 0 #8972d1, 10px 16px 26px rgba(30, 12, 80, .45); }
+/* a thick, glossy block: its sides go down and to the right, light along its top edge. The words themselves are plain,
+   dark and flat on its face, so they read well */
+.speech.as-3d::before { background: #f3effd; }
+.speech.as-3d::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 2px 0 #fff, inset 2px 0 0 rgba(255, 255, 255, .8), inset 0 -2px 3px rgba(137, 114, 209, .28); }
+.speech.as-3d .speech-text { font-size: 14px; line-height: 1.5; }
+.speech.as-3d .speech-action { background: #6d51c9; color: #fff; box-shadow: 0 3px 0 #4a3494; }
+.speech.as-3d .speech-action.ghost { background: #fff; color: #2a2340; box-shadow: 0 3px 0 #c4b6ee, inset 0 0 0 1.5px #c4b6ee; }
 :is(.speech.as-ghost, .speech.as-instant, .speech.as-disposable, .speech.as-pixel, .speech.as-lag, .speech.as-claude, .speech.as-3d) .speech-close { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .mascot:has(.sk-ghost) > svg, .mascot:has(.sk-lag) .m-breath, .sk-lag .sk-glitch rect, .speech.as-lag, .sk-claude-front .skc-cursor { animation: none; }

@@ -20,6 +20,8 @@
 
 /* The layers she moves in, outermost first. Each one only ever animates its own transform. */
 .mascot .m-breath, .mascot .m-mood, .mascot .m-react, .mascot .m-talk { transform-origin: 50% 100%; }
+/* the motion engine (motion.js) writes whole transforms with their own pivots: nothing may move those pivots */
+.mascot :is(.m-phys, .m-phys-shadow, .m-j-face, .m-j-shutter, .m-j-rec, .m-j-view, .m-ride, [data-ride]) { transform-box: view-box; transform-origin: 0 0; }
 .mascot .m-breath { animation: m-breathe 3.8s infinite; }
 @keyframes m-breathe {
   0% { transform: none; animation-timing-function: var(--sway); }
@@ -99,6 +101,86 @@
 .mascot[data-eyes="joy"] .m-sparkles .s1, .mascot[data-eyes="joy"] .m-sparkles .s2 { animation: m-joy-twinkle 1.5s var(--sway) infinite; }
 .mascot[data-eyes="joy"] .m-sparkles .s2 { animation-delay: .75s; }
 @keyframes m-joy-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(-20deg); } 50% { opacity: 1; transform: scale(1) rotate(10deg); } }
+/* ---------- emotes: the faces her bigger performances use (motion.js), also for single lines, {laugh} and so on ---------- */
+.mascot :is(.m-eye-laugh, .m-eye-cry, .m-eye-star, .m-wet, .m-shy-lines, .m-streams, .m-laugh-tear, .m-question, .m-thought circle) { opacity: 0; }
+.mascot:is([data-eyes="laugh"], [data-eyes="cry"], [data-eyes="star"]) .m-eye-open { opacity: 0; }
+.mascot[data-eyes="laugh"] .m-eye-laugh, .mascot[data-eyes="cry"] .m-eye-cry { opacity: 1; }
+.mascot:is([data-eyes="laugh"], [data-eyes="proud"], [data-eyes="star"], [data-eyes="puppy"]) .m-blush { opacity: .9; transform: none; }
+/* laughing till it runs: a tear flies off each side */
+.mascot[data-eyes="laugh"] .m-laugh-tear-l { animation: m-laugh-tear-l .8s .25s infinite; }
+.mascot[data-eyes="laugh"] .m-laugh-tear-r { animation: m-laugh-tear-r .8s .6s infinite; }
+@keyframes m-laugh-tear-l {
+  0% { opacity: 0; transform: translate(4px, 2px) scale(.2); animation-timing-function: var(--rise); }
+  20% { opacity: 1; transform: translate(-4px, -7px) rotate(35deg); animation-timing-function: var(--fall); }
+  75% { opacity: 1; transform: translate(-20px, 16px) rotate(10deg); }
+  90%, 100% { opacity: 0; transform: translate(-23px, 26px) scale(.7); }
+}
+@keyframes m-laugh-tear-r {
+  0% { opacity: 0; transform: translate(-4px, 2px) scale(.2); animation-timing-function: var(--rise); }
+  20% { opacity: 1; transform: translate(4px, -7px) rotate(-35deg); animation-timing-function: var(--fall); }
+  75% { opacity: 1; transform: translate(20px, 16px) rotate(-10deg); }
+  90%, 100% { opacity: 0; transform: translate(23px, 26px) scale(.7); }
+}
+/* crying rivers */
+.mascot .m-streams g { transform-origin: 50% 0; }
+.mascot[data-eyes="cry"] .m-streams { opacity: 1; }
+.mascot[data-eyes="cry"] .m-streams g { animation: m-pour .35s var(--rise) both; }
+.mascot[data-eyes="cry"] .m-flow { animation: m-flow .45s linear infinite; }
+@keyframes m-pour { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes m-flow { to { stroke-dashoffset: -20; } }
+/* puppy eyes: huge, wet and trembling */
+.mascot[data-eyes="puppy"] .m-eye-open { transform: scale(1.24); }
+.mascot[data-eyes="puppy"] :is(.m-wet, .m-joy-gloss) { opacity: 1; }
+.mascot[data-eyes="puppy"] .m-gloss { transform: scale(1.35); animation: m-tremble .28s var(--sway) infinite alternate; }
+.mascot[data-eyes="puppy"] .m-wet { animation: m-tremble .34s var(--sway) infinite alternate-reverse; }
+@keyframes m-tremble { from { translate: -.8px 0; } to { translate: .9px .5px; } }
+/* shy: small eyes, glowing cheeks */
+.mascot[data-eyes="shy"] .m-eye-open { transform: translateY(2px) scale(.86, .8); }
+.mascot[data-eyes="shy"] .m-blush { opacity: 1; transform: scale(1.35); }
+.mascot[data-eyes="shy"] .m-shy-lines { opacity: 1; }
+/* proud: one eye shut, the other checking that you saw it, and a ting */
+.mascot[data-eyes="proud"] .m-eye-r .m-eye-open { opacity: 0; }
+.mascot[data-eyes="proud"] .m-eye-r .m-eye-happy { opacity: 1; }
+.mascot[data-eyes="proud"] .m-eye-l .m-eye-open { transform: translateY(2px) scaleY(.74); }
+.mascot[data-eyes="proud"] .m-sparkles .s2 { animation: m-ting .7s both; }
+@keyframes m-ting {
+  0% { opacity: 0; transform: scale(0) rotate(-60deg); animation-timing-function: var(--rise); }
+  35% { opacity: 1; transform: scale(1.9) rotate(20deg); animation-timing-function: var(--sway); }
+  100% { opacity: 0; transform: scale(.2) rotate(70deg); }
+}
+/* thinking: one eye narrowed, a thought growing next to her head */
+.mascot[data-eyes="think"] .m-eye-r .m-eye-open { transform: translateY(3px) scaleY(.62); }
+.mascot[data-eyes="think"] .m-thought circle { animation: m-thought 1.8s both infinite; }
+.mascot[data-eyes="think"] .m-thought .t2 { animation-delay: .18s; }
+.mascot[data-eyes="think"] .m-thought .t3 { animation-delay: .36s; }
+@keyframes m-thought {
+  0% { opacity: 0; transform: scale(0); animation-timing-function: var(--rise); }
+  14% { opacity: 1; transform: scale(1.15); animation-timing-function: var(--sway); }
+  24%, 70% { opacity: 1; transform: none; }
+  82%, 100% { opacity: 0; transform: scale(.5); }
+}
+/* confused: one eye big, one small, and a question mark */
+.mascot[data-eyes="confused"] .m-eye-l .m-eye-open { transform: scale(1.14); }
+.mascot[data-eyes="confused"] .m-eye-r .m-eye-open { transform: translateY(2px) scale(.7); }
+.mascot .m-question { transform-origin: 50% 100%; }
+.mascot[data-eyes="confused"] .m-question { opacity: 1; animation: m-question-in .4s var(--spring-bouncy) both, m-question 1.5s .4s var(--sway) infinite alternate; }
+@keyframes m-question-in { from { opacity: 0; transform: translateY(10px) scale(.2) rotate(-30deg); } to { opacity: 1; transform: rotate(-7deg); } }
+@keyframes m-question { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+/* suspicious, and fighting sleep: heavy lids */
+.mascot:is([data-eyes="sus"], [data-eyes="sleepy"]) .m-lid-heavy { opacity: 1; }
+.mascot:is([data-eyes="sus"], [data-eyes="sleepy"]) .m-gloss { opacity: 0; }
+.mascot .m-lid-line { opacity: 0; stroke-width: 5; }
+.mascot[data-eyes="sus"] .m-lid-low { opacity: 1; }
+.mascot[data-eyes="sus"] .m-eye-l .m-eye-open { transform: translateY(1px) rotate(9deg) scaleX(1.12); }
+.mascot[data-eyes="sus"] .m-eye-r .m-eye-open { transform: translateY(1px) rotate(-9deg) scale(1.12, .8); }
+.mascot[data-eyes="sleepy"] .m-lid-line { opacity: 1; }
+.mascot[data-eyes="sleepy"] .m-eye-l .m-eye-open { transform: translateY(-1px) rotate(-9deg) scaleY(.85); }
+.mascot[data-eyes="sleepy"] .m-eye-r .m-eye-open { transform: translateY(1px) rotate(9deg) scaleY(.6); }
+/* starstruck */
+.mascot[data-eyes="star"] .m-eye-star { opacity: 1; animation: m-star .7s var(--sway) infinite alternate; }
+.mascot[data-eyes="star"] .m-sparkles :is(.s1, .s2) { animation: m-joy-twinkle 1.1s var(--sway) infinite; }
+.mascot[data-eyes="star"] .m-sparkles .s2 { animation-delay: .55s; }
+@keyframes m-star { from { transform: scale(.96) rotate(-7deg); } to { transform: scale(1.14) rotate(7deg); } }
 /* lub-dub */
 @keyframes m-heartbeat {
   0% { transform: none; animation-timing-function: var(--rise); }
@@ -187,7 +269,7 @@
 
 /* problem: a capture hiccup. Nervous glances and a sweat drop. */
 .mascot[data-mood="problem"] .m-eye-look { animation: m-worry 2.4s infinite; }
-.mascot[data-mood="problem"] .m-sweat, .mascot[data-worried="1"] .m-sweat, .mascot[data-mood="error"] .m-sweat { animation: m-sweat 2.2s infinite; }
+.mascot:is([data-mood="problem"], [data-mood="error"], [data-worried="1"]):not([data-acting="1"]) .m-sweat { animation: m-sweat 2.2s infinite; }
 @keyframes m-worry {
   0% { transform: translate(-7px, 2px); animation-timing-function: var(--sway); }
   12%, 46% { transform: translate(-7px, 2px); animation-timing-function: var(--rise); }
@@ -216,10 +298,11 @@
 .mascot[data-mood="clipping"] .m-eye-wince { animation: m-clip-wince .9s linear both; }
 .mascot[data-mood="clipping"] .m-eye-happy { animation: m-clip-happy .9s linear both; }
 .mascot[data-mood="clipping"] .m-blush { animation: m-clip-happy .9s linear both; transform: none; }
-.mascot[data-mood="clipping"] .m-pop { animation: m-lines .5s ease-out .42s both; }
-.mascot[data-mood="clipping"] .m-sparkle { animation: m-sparkle .75s .2s both; }
-.mascot[data-mood="clipping"] .s2 { animation-delay: .3s; }
-.mascot[data-mood="clipping"] .s3 { animation-delay: .38s; }
+/* (the pop-up's pictures of this run for exactly .9s, and of the happy one for 1.16s: everything is over by then) */
+.mascot[data-mood="clipping"] .m-pop { animation: m-lines .42s ease-out .42s both; }
+.mascot[data-mood="clipping"] .m-sparkle { animation: m-sparkle .56s .2s both; }
+.mascot[data-mood="clipping"] .s2 { animation-delay: .25s; }
+.mascot[data-mood="clipping"] .s3 { animation-delay: .29s; }
 .mascot[data-mood="clipping"] .s4 { animation-delay: .26s; }
 .mascot[data-mood="clipping"] .m-dot { animation: m-dot 1.2s .9s infinite; }
 .mascot[data-mood="clipping"] .d2 { animation-delay: 1.05s; }
@@ -273,11 +356,11 @@
 .mascot[data-mood="happy"] .m-mood { animation: m-hop 1.15s both; }
 .mascot[data-mood="happy"] .m-shadow-mood { animation: m-shadow-hop 1.15s both; }
 .mascot[data-mood="happy"] .m-shutter { animation: m-jiggle 1.15s both; }
-.mascot[data-mood="happy"] .m-pop { animation: m-lines .45s ease-out .44s 2 both; }
-.mascot[data-mood="happy"] .m-sparkle { animation: m-sparkle .8s .22s both; }
-.mascot[data-mood="happy"] .s2 { animation-delay: .34s; }
-.mascot[data-mood="happy"] .s3 { animation-delay: .5s; }
-.mascot[data-mood="happy"] .s4 { animation-delay: .42s; }
+.mascot[data-mood="happy"] .m-pop { animation: m-lines .32s ease-out .44s 2 both; }
+.mascot[data-mood="happy"] .m-sparkle { animation: m-sparkle .7s .2s both; }
+.mascot[data-mood="happy"] .s2 { animation-delay: .3s; }
+.mascot[data-mood="happy"] .s3 { animation-delay: .42s; }
+.mascot[data-mood="happy"] .s4 { animation-delay: .36s; }
 @keyframes m-hop {
   0% { transform: none; animation-timing-function: var(--sway); }
   11% { transform: translateY(2px) scale(1.12, .86); animation-timing-function: var(--rise); }
@@ -382,8 +465,10 @@
   100% { transform: translate(46px, 0) scale(1); }
 }
 
-/* rub her: eyes close happily and she sways along, sinking in a little at each end */
-.mascot.rub .m-react { animation: m-sway .85s infinite; }
+/* petting her for a while: hearts come up (how she leans into it is in feelings.js) */
+.mascot.melting .m-heart { animation: m-heart 1.7s infinite; }
+.mascot.melting .h2 { animation-delay: .5s; }
+.mascot.melting .h3 { animation-delay: 1s; }
 @keyframes m-sway {
   0% { transform: rotate(-3.5deg) scale(1.02, .98); animation-timing-function: var(--sway); }
   50% { transform: rotate(3.5deg) scale(1.02, .98); animation-timing-function: var(--sway); }

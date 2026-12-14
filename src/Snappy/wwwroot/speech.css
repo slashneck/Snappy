@@ -4,7 +4,7 @@
   font: 600 13.5px/1.45 var(--font); letter-spacing: .005em;
   box-shadow: 0 14px 34px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35);
 }
-.speech-text .untyped, .tour-text .untyped { color: transparent; }
+.speech-text .untyped, .tour-text .untyped { color: transparent; text-shadow: none; }
 
 /* ---------- the bubble next to her in the sidebar ---------- */
 .speech {
@@ -13,9 +13,10 @@
   transition: scale .55s var(--spring-bouncy), opacity .12s ease-out;
 }
 .speech.in { scale: 1; opacity: 1; }
-/* under her (in the wardrobe): centred, the tail on top */
-.speech.below { width: 270px; translate: -50% 0; transform-origin: 50% 0; text-align: center; padding: 11px 26px 11px 26px; }
-.speech.below::before { left: calc(50% - 8px); top: -6px; }
+/* over her head (in her room): centred, the tail at the bottom */
+.speech.above { width: 270px; translate: -50% 0; transform-origin: 50% 100%; text-align: center; padding: 11px 26px 11px 26px; }
+.speech.above::before { left: calc(50% - 8px); top: auto; bottom: -6px; }
+.speech.above .speech-actions { justify-content: center; }
 .speech.leaving { scale: .82; opacity: 0; transition: scale .2s ease-in, opacity .18s ease-in; }
 /* the tail, pointing back at her */
 .speech::before {
@@ -135,7 +136,7 @@
 }
 .work-bubble::before { content: ""; position: absolute; left: -7px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background: inherit; border-radius: 3px; transform: rotate(45deg); }
 .work-text { min-height: 20px; }
-.work-text .untyped { color: transparent; }
+.work-text .untyped { color: transparent; text-shadow: none; }
 .work-bar { position: relative; height: 6px; margin: 10px 44px 1px 0; border-radius: 99px; background: rgba(10, 10, 10, .1); }
 .work-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: #0a0a0a; transition: width .45s var(--spring-snappy); }
 .work-pct { position: absolute; left: calc(100% + 9px); top: 50%; transform: translateY(-50%); font: 700 11.5px/1 var(--font); color: rgba(10, 10, 10, .5); font-variant-numeric: tabular-nums; }

@@ -129,13 +129,32 @@ internal sealed class MascotOverlay : Form
         long now = _clock.ElapsedMilliseconds;
         var (builtIn, info) = _strips[_strip];
         // (in whatever outfit she's wearing in the app)
-        var sheet = OverlayOutfit.Sheet(_strip) ?? builtIn;
+        var worn = OverlayOutfit.Sheet(_strip);
+        var sheet = worn ?? builtIn;
         int frameMs = 1000 / info.Fps;
         int frame = (int)((now - _stripStart) / frameMs);
         if (_strip == "clip" && frame >= info.Frames) { StartStrip("working"); Tick(); return; }
         if (_strip == "working") frame %= info.Frames;
         else frame = Math.Min(frame, info.Frames - 1);
 
+        // Done being happy (or not): her eyes come open again and she blinks now and then, until she leaves.
+        long over = now - _stripStart - info.Frames * frameMs;
+        if (_strip is "happy" or "error" && over >= 0 && (worn != null ? OverlayOutfit.Sheet("rest") : _strips["rest"].Sheet) is { } rest)
+        {
+            const int blinkEvery = 1900;
+            long step = over / frameMs, blink = (over + 700) % blinkEvery / frameMs;
+            int pose = step < 4 ? (int)step : over > 700 && blink < 5 ? 4 + (int)blink : 3;
+            Advance(now, info, frameMs);
+            if (_phase != Phase.Hidden) Render(rest, _strips["rest"].Info, (_strip == "error" ? 9 : 0) + pose, now);
+            return;
+        }
+
+        Advance(now, info, frameMs);
+        if (_phase != Phase.Hidden) Render(sheet, info, frame, now);
+    }
+
+    private void Advance(long now, AppAssets.StripInfo info, int frameMs)
+    {
         // Once the result is typed out and has been read, she leaves.
         if (_phase == Phase.Result)
         {
@@ -152,10 +171,7 @@ internal sealed class MascotOverlay : Form
             _timer.Stop();
             _phase = Phase.Hidden;
             ShowWindow(Handle, 0 /* SW_HIDE */);
-            return;
         }
-
-        Render(sheet, info, frame, now);
     }
 
     private void Render(Bitmap sheet, AppAssets.StripInfo info, int frame, long now)
@@ -240,6 +256,16 @@ internal sealed class MascotOverlay : Form
                     using var shade = new SolidBrush(Color.FromArgb(bubbleAlpha * 22 / 255, 0, 0, 0));
                     g.FillPath(shade, shadowPath);
                 }
+                if (!string.IsNullOrEmpty(style?.Depth))
+                {
+                    // a bubble with depth: its sides, down and to the right. The words on it stay flat, so they read well
+                    using var side = new SolidBrush(Hex(style.Depth, Color.Gray, bubbleAlpha));
+                    for (float d = 5 * s; d > 0; d -= 1)
+                    {
+                        using var layer = RoundedRect(new RectangleF(box.X + d, box.Y + d, box.Width, box.Height), Math.Max(1, (float)style.Radius) * s);
+                        g.FillPath(side, layer);
+                    }
+                }
                 using (var path = RoundedRect(box, Math.Max(1, (float)(style?.Radius ?? 16)) * s))
                 using (var fill = new SolidBrush(Hex(style?.Bg, Color.FromArgb(244, 244, 244), bubbleAlpha)))
                 {
@@ -260,13 +286,6 @@ internal sealed class MascotOverlay : Form
                 var format = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter };
                 float textY = box.Y + (int)(9 * s);
                 var inkColor = _error ? Hex(style?.Error, Color.FromArgb(214, 50, 43), bubbleAlpha) : Hex(style?.Ink, Color.FromArgb(10, 10, 10), bubbleAlpha);
-                if (!string.IsNullOrEmpty(style?.Depth))
-                {
-                    // lettering with depth: the same words a pixel at a time down and to the right, in the depth colour
-                    using var side = new SolidBrush(Hex(style.Depth, Color.Gray, bubbleAlpha));
-                    for (int d = 3; d >= 1; d--)
-                        g.DrawString(title, titleFont, side, new RectangleF(box.X + pad + d * s * 0.8f, textY + d * s * 0.8f, textW + 2, titleFont.Height + 2), format);
-                }
                 using (var ink = new SolidBrush(inkColor))
                     g.DrawString(title, titleFont, ink, new RectangleF(box.X + pad, textY, textW + 2, titleFont.Height + 2), format);
                 using (var grey = new SolidBrush(Hex(style?.Sub, Color.FromArgb(92, 92, 92), bubbleAlpha)))
@@ -279,7 +298,7 @@ internal sealed class MascotOverlay : Form
             int herAlpha = (int)(255 * fade * (1 - herOut));
             float runX = 0, lift = 0, squashX = 1, squashY = 1;
             // once a one-shot animation (saved, or not) is over, she breathes on her last frame instead of freezing
-            long overFor = now - _stripStart - info.Frames * 1000L / info.Fps;
+            long overFor = now - _stripStart - _strips[_strip].Info.Frames * (1000 / info.Fps);
             if (run <= 0 && _strip != "working" && overFor > 0 && !Still)
             {
                 double b = Math.Sin(overFor / 1000.0 * Math.PI * 1.4) * Math.Min(1, overFor / 250.0);

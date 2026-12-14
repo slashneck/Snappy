@@ -56,7 +56,7 @@
     if (ch === '.' || ch === '!' || ch === '?') return 300;
     return 0;
   };
-  function typewriter(el, source, { speed = 27, onWord, onCue, quiet = false, voice = blip, pauses = pauseAfter } = {}) {
+  function typewriter(el, source, { speed = 27, onWord, onCue, quiet = false, voice = blip, pauses = pauseAfter, clock = null } = {}) {
     const cues = [];
     let text = '';
     for (const part of source.split(/(\{[a-z]+\})/)) {
@@ -87,6 +87,19 @@
       rest.textContent = '';
       resolve();
     };
+    // spoken (clock): how far the voice is decides what's on screen, letter by letter
+    const follow = () => {
+      if (finished) return;
+      const upTo = clock(text.length);
+      for (; i < upTo && i < text.length; i++) {
+        cuesUntil(i);
+        if (i === 0 || (/\S/.test(text[i]) && /\s/.test(text[i - 1]))) onWord?.();
+      }
+      typed.textContent = text.slice(0, i);
+      rest.textContent = text.slice(i);
+      if (i >= text.length) { finish(); return; }
+      timer = setTimeout(follow, 16);
+    };
     const step = () => {
       if (finished) return;
       if (cuesUntil(i)) { timer = setTimeout(step, 480); return; }
@@ -101,7 +114,7 @@
       const dots = ch === '.' && text[i] === '.';
       timer = setTimeout(step, dots ? 170 : speed + pauses(ch, text[i]));
     };
-    timer = setTimeout(step, 90);
+    timer = setTimeout(clock ? follow : step, clock ? 0 : 90);
     return { done, finish, get finished() { return finished; } };
   }
 
@@ -122,7 +135,8 @@
   const anchor = () => document.querySelector('.wr-her.lead') || document.getElementById('mascot');
   const playing = () => { const v = document.getElementById('video'); return v && !v.paused && !v.ended && state.view === 'player'; };
   // force: her goodbye when you switch her talking off still gets through
-  const canTalk = (force) => (Speech.enabled || force) && !Speech.waiting && focused && !document.hidden && !window.Tour?.active && !document.querySelector('.modal-backdrop:not([hidden])');
+  // floor: her part in an exchange with the Program; anything else of hers waits until the Program is gone
+  const canTalk = (force, floor = false) => (floor || !window.Visits?.here) && (Speech.enabled || force) && !Speech.waiting && focused && !document.hidden && !window.Tour?.active && !document.querySelector('.modal-backdrop:not([hidden])');
 
   // An outfit can come with its own way of talking (the cat ears do): while she wears it, her lines go through it.
   const accented = (line) => (Speech.accent && typeof line === 'string' ? Speech.accent(line) : line);
@@ -133,20 +147,20 @@
     const pages = (Array.isArray(text) ? text : [text]).map((page) => (typeof page === 'object' ? { ...page, text: accented(page.text) } : accented(page)));
     const actions = opts.actions || (opts.action ? [opts.action] : []);
     // onTyped: called once she has typed it all out (or it got cut short), for a conversation to go on from there
-    const item = { pages, face: opts.face || null, actions, kind: opts.kind || 'chatter', key: opts.key || null, hold: opts.hold, force: !!opts.force, at: Date.now(), onTyped: opts.onTyped };
+    const item = { pages, face: opts.face || null, actions, kind: opts.kind || 'chatter', key: opts.key || null, hold: opts.hold, force: !!opts.force, floor: !!opts.floor, at: Date.now(), onTyped: opts.onTyped };
     if (opts.interrupt) { queue.length = 0; current?.close('dismissed'); quietUntil = 0; }
     if (item.key && (queue.some((q) => q.key === item.key) || current?.item.key === item.key)) return;
     if (item.kind === 'chatter') {
       // chatter is only worth saying right away, and not too often
-      if (!canTalk(item.force) || current || Date.now() - lastChatter < 35000) return;
+      if (!canTalk(item.force, item.floor) || current || Date.now() - lastChatter < 35000) return;
       lastChatter = Date.now();
     }
-    queue.push(item);
+    if (item.floor) queue.unshift(item); else queue.push(item);
     pump();
   }
 
   function pump() {
-    if (current || !queue.length || !canTalk(queue[0].force) || Date.now() < quietUntil) return;
+    if (current || !queue.length || !canTalk(queue[0].force, queue[0].floor) || Date.now() < quietUntil) return;
     const i = queue.findIndex((q) => q.kind === 'news' || !playing());
     if (i < 0) return;
     const [item] = queue.splice(i, 1);
@@ -181,6 +195,7 @@
       clearTimeout(me.hideTimer);
       me.writer?.finish();
       item.onTyped?.();
+      me.writer?.stop?.(); // (a voice stops with her bubble)
       Mascot.talking(false);
       Mascot.face(null);
       el.classList.add('leaving');
@@ -207,7 +222,7 @@
       const page = item.pages[me.page];
       Mascot.face(typeof page === 'object' ? page.face : item.face);
       Mascot.talking(true);
-      me.writer = typewriter(textEl, typeof page === 'object' ? page.text : page, { onWord: () => Mascot.hop(), onCue: cue, ...((skin && Speech.skinVoice[skin]) || window.Events?.voice) });
+      me.writer = Speech.typewriter(textEl, typeof page === 'object' ? page.text : page, { onWord: () => Mascot.hop(), onCue: cue, ...((skin && Speech.skinVoice[skin]) || window.Events?.voice) });
       await me.writer.done;
       if (current !== me) return;
       Mascot.talking(false);
@@ -247,11 +262,12 @@
     const at = anchor();
     const r = at?.getBoundingClientRect();
     if (!r) return;
-    // on the wardrobe's stage: under her, the tail pointing up at her
-    el.classList.toggle('below', !!at.closest('.wr-snappy'));
-    if (el.classList.contains('below')) {
+    // in her room: over her head, the tail pointing down at her
+    el.classList.toggle('above', !!at.closest('.wr-snappy'));
+    if (el.classList.contains('above')) {
       el.style.left = `${Math.round(r.left + r.width / 2)}px`;
-      el.style.top = `${Math.round(r.bottom + 6)}px`;
+      el.style.top = 'auto';
+      el.style.bottom = `${Math.round(innerHeight - r.top - r.height * 0.08)}px`;
       return;
     }
     const eyes = r.top + r.height * 0.5;
@@ -289,6 +305,7 @@
       return Math.max(hold ?? 0, Math.min(1300, 650 + plain.length * 5));
     },
     setFocused,
+    go: () => pump(), // (the floor is free again)
     hush() { queue.length = 0; current?.close('dismissed'); },
     get talking() { return !!current; },
   };

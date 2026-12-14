@@ -92,7 +92,8 @@ html.cursor-taken .event-skip { opacity: .55; }
   transition: scale .65s var(--spring), translate .65s var(--spring), opacity .2s ease, box-shadow .4s ease;
 }
 .program.in { translate: -50% 0; scale: 1; opacity: 1; }
-.program.out { translate: -50% -10px; scale: .9 .6; opacity: 0; transition: scale .35s ease-in, translate .35s ease-in, opacity .3s ease-in; }
+.program.out { translate: -50% -14px; scale: .92; opacity: 0; transition: scale .55s cubic-bezier(.4, 0, .2, 1), translate .55s cubic-bezier(.4, 0, .2, 1), opacity .45s ease-in-out; }
+.program-box.going, .pg-visit-say.going { transition: opacity .3s ease-in-out, translate .34s cubic-bezier(.4, 0, .2, 1) !important; }
 .program-eye {
   position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 50%, #12222b 0 52%, #0a1318 53% 100%); box-shadow: 0 0 0 3px #1b2a32, inset 0 0 8px rgba(0, 0, 0, .8);
@@ -103,13 +104,12 @@ html.cursor-taken .event-skip { opacity: .55; }
   box-shadow: 0 0 14px 4px rgba(110, 215, 255, .45); animation: program-glow 3.2s var(--sway) infinite;
 }
 .program-eye.pulse i { animation: program-pulse .22s ease-out, program-glow 3.2s var(--sway) infinite; }
-/* its eyelid: half shut when it's annoyed, and its eye a little bigger when something startles it */
-.program-eye::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; width: 100%; height: 23px; clip-path: circle(20px at 50% 20px);
-  background: linear-gradient(#1a2b34, #0f1b21); box-shadow: inset 0 -2px 0 rgba(110, 215, 255, .45); transform-origin: 50% 0; scale: 1 0; transition: scale .3s var(--spring); }
-.program.annoyed .program-eye::before { scale: 1 1; }
-/* a yawn caught from Snappy: the lid drifts most of the way down, slowly */
-.program.pg-tired .program-eye::before { scale: 1 1.3; transition: scale .8s ease-in-out; }
-.program.annoyed .program-eye i { translate: var(--px, 0) 2px; }
+/* (her lids over it are drawn by eye.js) */
+.pe-over { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; }
+.pe-lid { fill: #1a2b34; stroke: none; }
+.pe-edge { fill: none; stroke: color-mix(in srgb, var(--pg) 50%, #1a2b34); stroke-width: 1.3; stroke-linecap: round; }
+.pg-love .pe-edge { stroke: #a0567a; }
+.program.annoyed .program-eye i, .program.pg-tired .program-eye i { translate: var(--px, 0) 3px; }
 .program.wide .program-eye i { scale: 1.3; }
 @keyframes program-glow { 50% { box-shadow: 0 0 20px 7px rgba(110, 215, 255, .6); } }
 @keyframes program-pulse { 40% { scale: 1.22; } }
@@ -2136,26 +2136,113 @@ html.af-sloppy .brand-name, html.af-sloppy .brand-name.renamed { font-family: "C
 .af-scream button:active { translate: 0 3px; box-shadow: 0 0 0 #7a1712, 0 4px 8px rgba(0, 0, 0, .45); }
 .app.af-quake { animation: rs-quake .12s linear infinite; }
 
-/* ---------- the Program in a camera body: its eye looks around, blinks, squints, goes wide, and pulses as it talks ---------- */
-.pg-skin .pg-look { animation: pg-glance 7.5s ease-in-out infinite; }
+/* ---------- the Program in a camera body. One eye, and an attitude. She doesn't have Snappy's
+   faces, she has her own few: annoyed above all (the lid comes half down), suspicious, startled, caught being soft, and a
+   smile that has to be earned. All of it is the lid and the eye behind it: --lid from above, --low from below, --tilt, how wide the
+   eye is (--open) and its colour (--pg). ---------- */
+@property --lid { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --low { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --open { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --tilt { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --pg { syntax: "<color>"; inherits: true; initial-value: #8fe6ff; }
+.pg-skin { transition: --lid .22s ease-out, --low .22s ease-out, --open .2s ease-out, --tilt .22s ease-out, --pg .3s; }
+.pg-skin .pg-look { transform: translate(calc(var(--lx, 0) * 11px), calc(var(--drop, 0px) + var(--ly, 0) * 7px)); transition: transform .14s cubic-bezier(.3, 0, .2, 1), opacity .1s; }
+.sw-tiny .pg-look { animation: pg-glance 7.5s ease-in-out infinite; }
 @keyframes pg-glance { 0%, 16% { transform: translate(0, 0); } 22%, 38% { transform: translate(10px, -4px); } 44%, 60% { transform: translate(-9px, 3px); }
   66%, 76% { transform: translate(2px, 6px); } 84%, 100% { transform: translate(0, 0); } }
-.pg-skin .pg-iris { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 4px #7ee0ff); transition: transform .25s var(--spring-bouncy, ease); }
-.pg-skin .pg-lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: pg-blink 4.8s infinite; transition: transform .2s ease; }
-@keyframes pg-blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
-[data-mood="squint"] .pg-lid { animation: none; transform: scaleY(.46); }
-[data-mood="wide"] .pg-lid { animation: none; transform: scaleY(0); }
-[data-mood="wide"] .pg-iris { transform: scale(1.3); }
+.pg-skin .pg-iris { transform-box: fill-box; transform-origin: center; transform: scale(var(--open)); fill: var(--pg); filter: drop-shadow(0 0 4px var(--pg)); }
+.pg-skin .pg-dot { fill: var(--pg); }
+.pg-skin :is(.pg-smile, .pg-ring) { stroke: var(--pg); }
+.pg-skin .pg-lid { transform-box: fill-box; transform-origin: 50% 0; transform: rotate(var(--tilt)) scaleY(var(--lid)); animation: pg-blink 5.6s infinite; }
+.pg-skin .pg-low { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--low)); }
+@keyframes pg-blink { 0%, 92%, 100% { transform: rotate(var(--tilt)) scaleY(var(--lid)); } 95.5% { transform: scaleY(1); } }
+[data-mood="squint"] .pg-skin { --lid: .47; }
+[data-mood="wide"] .pg-skin { --open: 1.3; }
 [data-mood="wide"] .pg-look { animation-duration: 1.4s; }
-.sw-tiny.bob .pg-iris, .mascot.talking .pg-iris { animation: pg-pulse .3s ease-out; }
+:is([data-mood="squint"], [data-mood="wide"]) .pg-skin .pg-lid { animation: none; }
+.sw-tiny.bob .pg-iris { animation: pg-pulse .3s ease-out; }
 .mascot.talking .pg-iris { animation: pg-pulse .55s ease-in-out infinite alternate; }
-@keyframes pg-pulse { 50% { transform: scale(1.18); filter: drop-shadow(0 0 7px #9fefff); } }
-/* In her place the Program does every moment its own way, and none of her flash, sparkles, sweat or z's show through */
-.mascot:has(.pg-skin) :is(.m-flash, .m-sparkle, .m-pop, .m-z, .m-sweat, .m-scissors) { display: none; }
+@keyframes pg-pulse { 50% { transform: scale(calc(var(--open) * 1.18)); filter: drop-shadow(0 0 7px var(--pg)); } }
+
+/* live, her lids and where she looks come from eye.js; what's below for them is for the pop-up's pictures */
+.pg-skin .pg-lids { display: none; }
+.pg-skin[data-live] .pg-lids { display: inline; }
+.pg-skin[data-live] :is(.pg-lid, .pg-low) { display: none; }
+.mascot .pg-skin[data-live]:not(#x) .pg-look { transform: none; animation: none; }
+.mascot .pg-skin[data-live]:not(#x) .pg-iris { transform: none; animation: none; }
+/* (her eye grows from its own middle, wherever it's looking) */
+.pg-skin :is(.pg-gl, .pg-il) { transform-box: view-box; transform-origin: 0 0; }
+.pg-skin[data-live] { --open: 1 !important; }
+.pg-skin .pe-lid { fill: #1d262d; }
+.pg-skin .pe-edge { stroke-width: 2.4; }
+
+/* ----- what's left of Snappy's expressions once they've been through her ----- */
+/* annoyed. Nobody does it like her */
+.mascot:is([data-eyes="flat"], [data-eyes="ew"], [data-eyes="dollar"]) .pg-skin { --lid: .46; --drop: 3px; }
+/* pleased with herself, and she'd rather you didn't mention it */
+.mascot:is([data-eyes="happy"], [data-eyes="smug"], [data-eyes="proud"]) .pg-skin { --lid: .42; --low: .3; }
+/* something got the better of her */
+.mascot:is([data-eyes="shock"], [data-eyes="shine"], [data-eyes="star"]) .pg-skin { --open: 1.35; }
+.mascot[data-eyes="shock"] .pg-skin { --open: .7; }
+/* caught being soft */
+.mascot:is([data-eyes="shy"], [data-eyes="heart"], [data-eyes="puppy"]) .pg-skin { --lid: .24; --low: .14; --open: 1.12; --pg: #ffa9c8; }
+.mascot[data-eyes="puppy"] .pg-skin { --pg: #8fe6ff; --tilt: -9deg; }
+.mascot:is([data-eyes="angry"], [data-eyes="wince"]) .pg-skin { --lid: .46; --tilt: 13deg; --pg: #ff8468; }
+.mascot:is([data-eyes="sad"], [data-eyes="cry"]) .pg-skin { --lid: .45; --tilt: -13deg; --pg: #79aecb; }
+/* a slit, and behind it the eye goes from side to side */
+.mascot[data-eyes="sus"] .pg-skin { --lid: .44; --low: .4; }
+.mascot[data-eyes="confused"] .pg-skin { --lid: .4; --tilt: 12deg; --open: .9; }
+.mascot[data-eyes="sus"] .pg-skin .pg-iris { animation: pg-search 1.5s cubic-bezier(.6, 0, .4, 1) infinite alternate; }
+@keyframes pg-search { 0%, 12% { transform: translateX(-9px); } 88%, 100% { transform: translateX(9px); } }
+.mascot[data-eyes="sleepy"] .pg-skin { --lid: .6; --pg: #6f9fb5; }
+.mascot:is([data-eyes="sleep"], [data-eyes="wink"]) .pg-skin { --lid: 1; }
+/* the smile is rare. It has to be earned */
+.mascot:is([data-eyes="joy"], [data-eyes="laugh"], [data-eyes="think"], [data-eyes="load"], [data-eyes="dizzy"]):not(.swap) .pg-skin .pg-look { opacity: 0; }
+.mascot:is([data-eyes="joy"], [data-eyes="laugh"]):not(.swap) .pg-skin .pg-smile { opacity: 1; }
+/* looking something up, or spun round once too often: she buffers */
+.mascot:is([data-eyes="think"], [data-eyes="load"], [data-eyes="dizzy"]) .pg-skin .pg-buffer { opacity: 1; animation: pg-spin 1.1s linear infinite; }
+.mascot:is([data-eyes="think"], [data-eyes="load"], [data-eyes="dizzy"]) .pg-skin .pg-dot { opacity: 1; transform: rotate(var(--a)) translateY(-13px); }
+.mascot[data-eyes="dizzy"] .pg-skin .pg-buffer { animation: pg-spin .45s linear infinite reverse; }
+.mascot:is([data-eyes="sleep"], [data-eyes="sus"], [data-eyes="shock"], [data-eyes="joy"], [data-eyes="laugh"]) .pg-skin .pg-lid { animation: none; }
+/* the eye roll: up under the lid, all the way across, and back to you. Really? */
+.mascot.act-roll .pg-skin .pg-look { animation: pg-roll 1.15s cubic-bezier(.45, .05, .4, 1) both; }
+@keyframes pg-roll { 0% { transform: translate(0, 0); } 22% { transform: translate(-12px, -4px); } 45% { transform: translate(0, -14px); } 68%, 80% { transform: translate(13px, -3px); } 100% { transform: translate(0, 0); } }
+/* In her place the Program does every moment its own way, and none of Snappy's flash, sparkles, sweat or z's show through */
+.mascot:has(.pg-skin) :is(.m-flash, .m-sparkle, .m-pop, .m-z, .m-sweat, .m-scissors, .m-question, .m-thought, .m-anger, .m-ew, .m-blush, .m-shy-lines, .m-tear, .m-laugh-tear, .m-streams) { display: none; }
 .pg-skin :is(.pg-buffer, .pg-smile, .pg-ring, .pg-scan) { opacity: 0; }
-.pg-skin .pg-ring { transform-box: fill-box; transform-origin: center; }
-.pg-skin .pg-buffer { transform-box: view-box; transform-origin: 100px 118px; }
-.pg-skin :is(.pg-look, .pg-dot) { transform-box: view-box; transform-origin: 100px 118px; }
+
+/* ---------- the Program drops by (visits.js): her eye comes down from the top edge, because of something you did ---------- */
+.program.visit { z-index: 70; pointer-events: auto; cursor: pointer; }
+.program.visit.by-peek { translate: -50% -86px; scale: 1; opacity: 1; transition: translate .6s cubic-bezier(.3, 1.2, .4, 1), box-shadow .4s; }
+.program.visit.by-peek.in { translate: -50% 0; }
+.program.visit.by-peek.peek { translate: -50% -40px; }
+/* (leaving is an animation of its own: a transition wouldn't start from where the arriving one left her) */
+.program.visit:is(.by-peek, .by-drop).out { transition: none; animation: pg-rise .75s both; }
+.program.visit:is(.by-pop, .by-wake).out { transition: none; animation: pg-fade .65s both; }
+@keyframes pg-rise { 0% { translate: -50% 0; scale: 1; opacity: 1; animation-timing-function: cubic-bezier(.45, 0, .35, 1); } 55% { opacity: 1; } 100% { translate: -50% -96px; scale: 1; opacity: 0; } }
+@keyframes pg-fade { 0% { translate: -50% 0; scale: 1; opacity: 1; animation-timing-function: cubic-bezier(.45, 0, .35, 1); } 100% { translate: -50% -10px; scale: .82; opacity: 0; } }
+/* how she arrives, here and in the stories: down from the top with a thump, or out of nothing */
+.program.by-drop.in { transition: box-shadow .4s; animation: pg-drop .42s both; }
+.program:is(.by-pop, .by-wake).in { transition: box-shadow .4s; animation: pg-pop .38s both; }
+@keyframes pg-drop { 0% { translate: -50% -130px; scale: .94 1.12; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  48% { translate: -50% 0; scale: 1; animation-timing-function: ease-out; } 62% { scale: 1.07 .86; animation-timing-function: ease-in-out; } 100% { translate: -50% 0; scale: 1; } }
+@keyframes pg-pop { 0% { translate: -50% 0; scale: 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 60% { scale: 1.06; animation-timing-function: ease-in-out; } 100% { translate: -50% 0; scale: 1; } }
+/* flustered: the light in her eye goes pink, and it looks anywhere but at you */
+.program.warm .program-eye i { background: radial-gradient(circle, #fff 0 22%, #ffd3e4 38%, #ff8ab5 70%, rgba(255, 138, 181, 0) 72%); box-shadow: 0 0 16px 5px rgba(255, 138, 181, .5); animation: pg-dart 2.2s infinite; }
+@keyframes pg-dart { 0%, 44% { translate: -6px 3px; } 50%, 94% { translate: 6px 3px; } 100% { translate: -6px 3px; } }
+/* a clip in front of her eye: a line of light goes over it */
+.program.visit.scanning { box-shadow: 0 0 0 1px rgba(126, 232, 255, .7), 0 0 34px rgba(90, 200, 255, .5); }
+.program.visit.scanning::after { content: ""; position: absolute; top: 4px; bottom: 4px; left: 8px; width: 3px; border-radius: 2px; background: #a6ecff; box-shadow: 0 0 12px 3px rgba(126, 232, 255, .8); animation: pg-read .75s ease-in-out 2 alternate both; }
+@keyframes pg-read { to { left: calc(100% - 11px); } }
+@media (prefers-reduced-motion: reduce) { .program:is(.by-drop, .by-pop, .by-wake).in, .program.visit.out, .program.warm .program-eye i { animation: none; } .program.visit.out { opacity: 0; } }
+.pgv { width: 40px; height: 40px; flex: none; overflow: visible; stroke: none; transition: --pg .5s; }
+.pgv-c { stop-color: var(--pg); }
+.program.visit.warm .pgv { --pg: #ffa9c8; }
+.program.visit.warm { box-shadow: 0 0 0 1px rgba(255, 169, 200, .4), 0 14px 40px rgba(0, 0, 0, .6); }
+.pg-visit-say { position: fixed; z-index: 70; left: 0; top: 0; width: max-content; max-width: min(330px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 10px; translate: -50% -6px; opacity: 0; pointer-events: none; text-align: center;
+  background: #0f1a20; color: #bfeeff; font: 500 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; box-shadow: 0 14px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(126, 232, 255, .25); transition: opacity .15s, translate .3s var(--spring); }
+.pg-visit-say.in { opacity: 1; translate: -50% 0; }
+.pg-visit-say .untyped { color: transparent; }
 /* saving a clip: the lid snaps shut like a shutter, a ring of light leaves the eye, a scan line runs down its body, and
    then the eye buffers until the clip is saved */
 [data-mood="clipping"] .pg-skin .pg-lid { animation: pg-shutter .9s both; }
@@ -2180,6 +2267,7 @@ html.af-sloppy .brand-name, html.af-sloppy .brand-name.renamed { font-family: "C
 [data-mood="error"] .pg-skin .pg-iris { fill: #ff6b6b; filter: drop-shadow(0 0 5px #ff4040); }
 [data-mood="recording"] .pg-skin .pg-rec { fill: #ff3b30; animation: m-rec 1.6s ease-in-out infinite; }
 [data-mood="paused"] .pg-skin .pg-lid { animation: none; transform: scaleY(1); }
+
 @keyframes pg-shutter { 0% { transform: scaleY(0); } 12%, 24% { transform: scaleY(1); } 42%, 100% { transform: scaleY(0); } }
 @keyframes pg-ring { from { opacity: .95; transform: scale(.7); } to { opacity: 0; transform: scale(1.9); } }
 @keyframes pg-scan { 0% { opacity: 0; transform: translateY(0); } 12%, 85% { opacity: .9; } 100% { opacity: 0; transform: translateY(132px); } }
@@ -2381,27 +2469,118 @@ html.af-isyou .brand-name { position: relative; color: transparent; }
 /* the cat mouth: one shape per expression, and the open one on every word she says */
 .mascot .cg-m { opacity: 0; }
 .mascot .cg-base { opacity: 1; }
-.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="ew"], [data-eyes="shock"], [data-eyes="angry"], [data-eyes="sad"]) .cg-base { opacity: 0; }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="ew"], [data-eyes="shock"], [data-eyes="angry"], [data-eyes="sad"], [data-eyes="laugh"], [data-eyes="cry"], [data-eyes="star"], [data-eyes="puppy"], [data-eyes="confused"]) .cg-base { opacity: 0; }
 .mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="ew"]) .cg-blep { opacity: 1; }
-.mascot[data-eyes="shock"] .cg-o { opacity: 1; }
-.mascot:is([data-eyes="angry"], [data-eyes="sad"]) .cg-pout { opacity: 1; }
+.mascot:is([data-eyes="shock"], [data-eyes="confused"]) .cg-o { opacity: 1; }
+.mascot:is([data-eyes="angry"], [data-eyes="sad"], [data-eyes="puppy"]) .cg-pout { opacity: 1; }
+.mascot:is([data-eyes="laugh"], [data-eyes="cry"], [data-eyes="star"]) .cg-open { opacity: 1; }
 .mascot.hop .cg-set { animation: cg-say .3s both; }
 .mascot.hop .cg-open { animation: cg-say-open .3s both; }
 @keyframes cg-say { 15%, 75% { opacity: 0; } }
 @keyframes cg-say-open { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
-/* the cat ears: a twitch now and then, up when she's shocked, drooping when she's sad, flat back when she's cross */
-.mascot .cg-ear { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .3s var(--spring, ease); animation: cg-twitch 3.4s ease-in-out infinite; }
-.mascot .cg-ear.r { animation-delay: -1.7s; }
-.mascot[data-eyes="shock"] .cg-ear { animation: none; transform: scaleY(1.15); }
-.mascot[data-eyes="sad"] .cg-ear.l { animation: none; transform: rotate(-32deg); }
-.mascot[data-eyes="sad"] .cg-ear.r { animation: none; transform: rotate(32deg); }
-.mascot[data-eyes="angry"] .cg-ear.l { animation: none; transform: rotate(-50deg) scaleY(.8); }
-.mascot[data-eyes="angry"] .cg-ear.r { animation: none; transform: rotate(50deg) scaleY(.8); }
-@keyframes cg-twitch { 0%, 88%, 100% { transform: none; } 92% { transform: rotate(-6deg); } 96% { transform: rotate(4deg); } }
+/* the cat ears: they turn a little to where she looks and twitch now and then; up when something's exciting, drooping
+   when she's sad, flat back when she's cross or up to something, one of each when she doesn't get it */
+.mascot :is(.cg-ear, .cg-flick) { transform-box: fill-box; transform-origin: 50% 62%; } /* where it meets her */
+.mascot .cg-ear { transform: rotate(calc(var(--lx) * 7deg)); transition: transform .35s var(--spring, ease); }
+.mascot .cg-flick { animation: cg-twitch 4.6s ease-in-out infinite; }
+.mascot .cg-ear.r .cg-flick { animation-delay: -1.7s; }
+.mascot:is([data-eyes="shock"], [data-eyes="star"], [data-eyes="joy"]) .cg-ear { transform: scaleY(1.16); }
+.mascot:is([data-eyes="sad"], [data-eyes="puppy"], [data-eyes="cry"]) .cg-ear.l { transform: rotate(-34deg) scaleY(.94); }
+.mascot:is([data-eyes="sad"], [data-eyes="puppy"], [data-eyes="cry"]) .cg-ear.r { transform: rotate(34deg) scaleY(.94); }
+.mascot:is([data-eyes="shy"], [data-eyes="sleepy"], [data-eyes="sleep"]) .cg-ear.l { transform: rotate(-20deg) scaleY(.88); }
+.mascot:is([data-eyes="shy"], [data-eyes="sleepy"], [data-eyes="sleep"]) .cg-ear.r { transform: rotate(20deg) scaleY(.88); }
+.mascot:is([data-eyes="angry"], [data-eyes="sus"], [data-eyes="wince"]) .cg-ear.l { transform: rotate(-48deg) scaleY(.8); }
+.mascot:is([data-eyes="angry"], [data-eyes="sus"], [data-eyes="wince"]) .cg-ear.r { transform: rotate(48deg) scaleY(.8); }
+.mascot:is([data-eyes="confused"], [data-eyes="think"]) .cg-ear.l { transform: scaleY(1.12); }
+.mascot:is([data-eyes="confused"], [data-eyes="think"]) .cg-ear.r { transform: rotate(38deg) scaleY(.86); }
+@keyframes cg-twitch { 0%, 86%, 100% { transform: none; } 88.5% { transform: rotate(-11deg); } 91% { transform: rotate(7deg); } 93.5% { transform: rotate(-5deg); } 96% { transform: none; } }
+/* her tail: a slow curl back and forth; puffed up straight when she's startled, lashing when she's cross, up and quick
+   when she's happy, flat on the floor when she's sad or sleepy */
+.mascot .cg-tail path { animation: cg-tail 3.2s ease-in-out infinite alternate; transition: stroke-width .12s; }
+@keyframes cg-tail {
+  from { d: path("M164 170 C196 176 206 160 201 138 C197 120 204 106 214 110"); }
+  to { d: path("M164 170 C196 178 214 164 211 143 C208 124 212 108 203 101"); }
+}
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="laugh"], [data-eyes="star"], [data-eyes="proud"]) .cg-tail path { animation: cg-tail-up .55s ease-in-out infinite alternate; }
+@keyframes cg-tail-up {
+  from { d: path("M164 170 C194 174 200 152 199 130 C198 112 196 100 188 92"); }
+  to { d: path("M164 170 C196 176 208 156 208 132 C208 114 214 102 222 97"); }
+}
+.mascot:is([data-eyes="angry"], [data-eyes="sus"]) .cg-tail path { animation: cg-tail-lash .42s ease-in-out infinite alternate; }
+@keyframes cg-tail-lash {
+  from { d: path("M164 172 C190 178 204 172 208 156 C212 142 220 140 226 146"); }
+  to { d: path("M164 172 C190 180 202 162 203 144 C204 130 198 120 206 112"); }
+}
+.mascot:is([data-eyes="shock"], [data-eyes="wince"]) .cg-tail path { animation: cg-tail-puff .09s linear infinite alternate; }
+.mascot:is([data-eyes="shock"], [data-eyes="wince"]) .cg-tail-ink { stroke-width: 36; }
+.mascot:is([data-eyes="shock"], [data-eyes="wince"]) .cg-tail-fur { stroke-width: 24; }
+@keyframes cg-tail-puff {
+  from { d: path("M164 168 C190 170 203 152 204 132 C205 114 205 102 206 90"); }
+  to { d: path("M164 168 C190 170 204 152 205 132 C206 114 207 102 208 90"); }
+}
+.mascot:is([data-eyes="sad"], [data-eyes="cry"], [data-eyes="puppy"], [data-eyes="sleep"], [data-eyes="sleepy"], [data-eyes="shy"]) .cg-tail path { animation: cg-tail-low 2.6s ease-in-out infinite alternate; }
+@keyframes cg-tail-low {
+  from { d: path("M164 172 C182 180 192 180 203 178 C212 176 216 170 222 172"); }
+  to { d: path("M164 172 C182 180 194 181 204 180 C213 179 218 178 225 180"); }
+}
+/* whiskers lift with her cheeks and hang with her mood */
+.mascot .cg-whiskers { transform-box: fill-box; transition: transform .3s var(--spring, ease); }
+.mascot .cg-whiskers.l { transform-origin: 100% 50%; }
+.mascot .cg-whiskers.r { transform-origin: 0 50%; }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="laugh"], [data-eyes="star"], [data-eyes="proud"], [data-eyes="shock"]) .cg-whiskers.l { transform: rotate(11deg); }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="laugh"], [data-eyes="star"], [data-eyes="proud"], [data-eyes="shock"]) .cg-whiskers.r { transform: rotate(-11deg); }
+.mascot:is([data-eyes="sad"], [data-eyes="cry"], [data-eyes="puppy"], [data-eyes="sleep"], [data-eyes="sleepy"], [data-eyes="shy"]) .cg-whiskers.l { transform: rotate(-13deg); }
+.mascot:is([data-eyes="sad"], [data-eyes="cry"], [data-eyes="puppy"], [data-eyes="sleep"], [data-eyes="sleepy"], [data-eyes="shy"]) .cg-whiskers.r { transform: rotate(13deg); }
+.mascot[data-eyes="ew"] .cg-tabby { opacity: 0; }
+/* the paws come up when she's happy, begging, or hiding behind them */
+.mascot .cg-paw { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; transform: translateY(12px) scale(.5); transition: transform .4s var(--spring-bouncy), opacity .12s; }
+.mascot:is([data-eyes="happy"], [data-eyes="joy"], [data-eyes="heart"], [data-eyes="laugh"], [data-eyes="star"], [data-eyes="puppy"], [data-eyes="shy"]) .cg-paw { opacity: 1; transform: none; }
+.mascot[data-eyes="shy"] .cg-paw.l { transform: translate(-1px, -19px) rotate(14deg); }
+.mascot[data-eyes="shy"] .cg-paw.r { transform: translate(1px, -19px) rotate(-14deg); }
+.mascot .cg-bell { transform-box: fill-box; transform-origin: 50% 0; animation: cg-bell 2.4s ease-in-out infinite alternate; }
+.mascot.hop .cg-bell { animation-duration: .16s; }
+@keyframes cg-bell { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+/* petting her: her ears go down, her tail curls, and she purrs */
+.mascot:is(.pet, .rub) .cg-ear.l { transform: rotate(-24deg) scaleY(.85); }
+.mascot:is(.pet, .rub) .cg-ear.r { transform: rotate(24deg) scaleY(.85); }
+.mascot.rub:has(.cg-tail) .m-face { animation: cg-purr .07s linear infinite alternate; }
+@keyframes cg-purr { from { translate: -.7px 0; } to { translate: .7px 0; } }
+/* washing herself (motion.js, 'special-cat'): the paw, the tongue that licks it and the ear it wipes over keep the same time */
+.mascot .cg-groom { opacity: 0; transition: opacity .12s; }
+.mascot.act-groom .cg-groom { opacity: 1; }
+.mascot.act-groom .cg-paw.r { opacity: 0; }
+.mascot.act-groom .cg-paw.l { opacity: 1; transform: none; }
+.mascot .cg-mitt { transform-box: view-box; transform-origin: 0 0; transform: translate(148px, 176px); }
+.mascot.act-groom .cg-arm { animation: cg-arm 4.9s ease-in-out both; }
+.mascot.act-groom .cg-mitt { animation: cg-mitt 4.9s ease-in-out both; }
+.mascot.act-groom .cg-set .cg-m { opacity: 0; }
+.mascot.act-groom .cg-set .cg-base { opacity: 1; }
+.mascot.act-groom .cg-set .cg-blep { transform-box: fill-box; transform-origin: 50% 0; animation: cg-lick 4.9s ease-in-out both; }
+.mascot.act-groom .cg-ear.r { animation: cg-wipe 4.9s ease-in-out both; }
+@keyframes cg-arm { 0% { d: path('M154 184 Q150 182 148 176'); } 6.1% { d: path('M154 184 Q150 190 124 175'); } 10.2% { d: path('M154 184 Q148 188 119 166'); } 14.3% { d: path('M154 184 Q150 190 124 175'); } 18.4% { d: path('M154 184 Q148 188 119 166'); } 22.4% { d: path('M154 184 Q150 190 124 175'); } 26.5% { d: path('M154 184 Q148 188 119 166'); } 34.3% { d: path('M154 184 Q190 132 152 88'); } 40.8% { d: path('M154 184 Q178 168 139 140'); } 46.1% { d: path('M154 184 Q190 132 152 88'); } 52.7% { d: path('M154 184 Q178 168 139 140'); } 58.8% { d: path('M154 184 Q150 190 124 175'); } 62.9% { d: path('M154 184 Q148 188 119 166'); } 66.9% { d: path('M154 184 Q150 190 124 175'); } 71% { d: path('M154 184 Q148 188 119 166'); } 91.8% { d: path('M154 184 Q148 188 119 166'); } 100% { d: path('M154 184 Q150 182 148 176'); } }
+@keyframes cg-mitt { 0% { transform: translate(148px, 176px) rotate(-4deg); } 6.1% { transform: translate(124px, 175px) rotate(-50deg); } 10.2% { transform: translate(119px, 166px) rotate(-58deg); } 14.3% { transform: translate(124px, 175px) rotate(-50deg); } 18.4% { transform: translate(119px, 166px) rotate(-58deg); } 22.4% { transform: translate(124px, 175px) rotate(-50deg); } 26.5% { transform: translate(119px, 166px) rotate(-58deg); } 34.3% { transform: translate(152px, 88px) rotate(14deg); } 40.8% { transform: translate(139px, 140px) rotate(-14deg); } 46.1% { transform: translate(152px, 88px) rotate(14deg); } 52.7% { transform: translate(139px, 140px) rotate(-14deg); } 58.8% { transform: translate(124px, 175px) rotate(-50deg); } 62.9% { transform: translate(119px, 166px) rotate(-58deg); } 66.9% { transform: translate(124px, 175px) rotate(-50deg); } 71% { transform: translate(119px, 166px) rotate(-58deg); } 91.8% { transform: translate(119px, 166px) rotate(-58deg); } 100% { transform: translate(148px, 176px) rotate(-4deg); } }
+@keyframes cg-lick { 0%, 5% { opacity: 0; transform: scaleY(.3); } 6.9% { opacity: 1; transform: scaleY(.45); } 10.2% { opacity: 1; transform: scaleY(1.25); } 15.1% { opacity: 1; transform: scaleY(.45); } 18.4% { opacity: 1; transform: scaleY(1.25); } 23.3% { opacity: 1; transform: scaleY(.45); } 26.5% { opacity: 1; transform: scaleY(1.25); } 29.8%, 56.3% { opacity: 0; transform: scaleY(.3); } 59.6% { opacity: 1; transform: scaleY(.45); } 62.9% { opacity: 1; transform: scaleY(1.25); } 66.9% { opacity: 1; transform: scaleY(.45); } 71%, 91.4% { opacity: 1; transform: scaleY(1.15); } 93.9%, 100% { opacity: 0; transform: scaleY(.3); } }
+@keyframes cg-wipe { 0%, 30.2% { transform: none; } 34.3% { transform: rotate(30deg) scaleY(.8); } 40.8% { transform: rotate(-6deg); } 46.1% { transform: rotate(30deg) scaleY(.8); } 52.7% { transform: rotate(-6deg); } 57.1%, 100% { transform: none; } }
+/* the heavens open ('special-saint'): light behind her, turning slowly, and specks of it rising */
+.mascot .cg-aura, .mascot .cg-motes path { opacity: 0; }
+.mascot .cg-aura { transform-box: view-box; transform-origin: 100px 112px; transform: scale(.5); transition: opacity .5s, transform 1s cubic-bezier(.4, 0, .2, 1); }
+.mascot.act-holy .cg-aura { opacity: 1; transform: none; transition: opacity 1.2s, transform 2s cubic-bezier(.2, .7, .2, 1); }
+.mascot .cg-rays { transform-box: view-box; transform-origin: 100px 112px; }
+.mascot.act-holy .cg-rays { animation: cg-turn 16s linear infinite; }
+.mascot.act-holy .cg-glow { animation: cg-breathe 1.5s ease-in-out infinite alternate; }
+.mascot .cg-ringout { transform-box: view-box; transform-origin: 100px 112px; opacity: 0; }
+.mascot.act-holy .cg-ringout { animation: cg-ringout 1.3s 2s ease-out both; }
+.mascot.act-holy .cg-motes path { animation: cg-mote 2.1s calc(.5s + var(--w)) ease-out infinite; }
+.mascot.act-holy .cg-halo { animation: cg-halo-up 1.5s ease-in-out infinite alternate; filter: drop-shadow(0 0 8px #ffdf6b) brightness(1.15); }
+@keyframes cg-turn { to { transform: rotate(360deg); } }
+@keyframes cg-breathe { to { opacity: .85; } }
+@keyframes cg-ringout { 0% { opacity: 0; transform: scale(.75); } 20% { opacity: .9; } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes cg-mote { 0% { opacity: 0; transform: translateY(14px) scale(.4); } 30% { opacity: 1; transform: translateY(-8px) scale(1); } 100% { opacity: 0; transform: translateY(-62px) scale(.5); } }
+@keyframes cg-halo-up { from { translate: 0 -4px; } to { translate: 0 -9px; } }
 /* her halo floats a little above her */
 .mascot .cg-halo { animation: cg-halo 2.6s ease-in-out infinite; }
 @keyframes cg-halo { 50% { translate: 0 -3px; } }
-@media (prefers-reduced-motion: reduce) { .mascot .cg-mouth, .mascot .cg-ear, .mascot .cg-halo, .mascot.hop .cg-set { animation: none; } .mascot.hop .cg-open { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mascot .cg-mouth, .mascot .cg-flick, .mascot .cg-bell, .mascot .cg-tail path, .mascot .cg-halo, .mascot.hop .cg-set { animation: none; } .mascot.hop .cg-open { animation: none; } }
 /* the Program confiscates the terminal button */
 .term-btn.locked span { opacity: .7; }
 .term-btn.taken { animation: term-taken .7s cubic-bezier(.5, -0.4, .8, .4) forwards; pointer-events: none; }

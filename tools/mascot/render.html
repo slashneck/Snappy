@@ -43,6 +43,7 @@
     Mascot.freeze(mood, 0, lx, ly);
     await frame();
     els.forEach(({ m }, i) => {
+      if (mood === 'rest') { Mascot.pose(m, Mascot.rest[i]); return; }
       for (const a of m.getAnimations({ subtree: true })) { a.pause(); a.currentTime = startMs + (i * 1000) / fps; }
     });
     await frame();

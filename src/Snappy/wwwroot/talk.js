@@ -11,7 +11,7 @@
   const hk = (key) => hotkeyLabel(state.settings?.[key]);
   // with the swap switch flipped, the Program is the camera: same moments, its own words
   const V = (hers, its) => (Events.skin === 'program' ? its : hers);
-  const length = (s) => fmtSeconds(s).replace('min', 'minutes').replace(/^(\d+)s$/, '$1 seconds');
+  const length = (s) => fmtSeconds(s).replace(/^1 min$/, '1 minute').replace(/min$/, 'minutes').replace(/^(\d+)s$/, '$1 seconds');
 
   // ----- what's new, the first time you open her after an update -----
   // (a version with patch notes has her read those instead, see notes.js)
@@ -74,7 +74,7 @@
       store.set('snappy.greeted', String(Date.now()));
       return;
     }
-    if (whatsNew() || driveCheck() || recap()) { store.set('snappy.greeted', String(Date.now())); return; }
+    if (whatsNew() || driveCheck() || Feel.hello(Number(store.get('snappy.greeted') || 0)) || recap()) { store.set('snappy.greeted', String(Date.now())); return; }
     // reopening the window right away doesn't need another hello
     const last = Number(store.get('snappy.greeted') || 0);
     if (Date.now() - last < 90e3) return;
@@ -96,7 +96,7 @@
       : h >= 17 && h < 23 ? ['{shine}Evening! Gaming time? {wink}I was born ready.', "{happy}Good evening! {shine}Let's catch something cool tonight."]
       : ["{worried}It's really late... {open}I'll keep watching, {happy}you get some sleep soon, okay?", "{wink}Night owl? Me too. {open}Well, I'm a camera. {happy}I'm always up."];
     const itsAny = ['Welcome back. I have been here the whole time.', 'Hello. Snappy is resting. I am the camera today.', 'You have returned. Recording continued in your absence.',
-      'Greetings. I have practiced being cheerful. This is it.', 'Hello. Please do not poke the camera. Snappy says you will anyway.'];
+      'Greetings. I have practiced being cheerful. {pause}This is it.', 'Hello. Please do not poke the camera. {pause}{flat}Snappy says you will anyway.', '{flat}Oh. It is you. {pause}{shy}Good.', '{flat}You are late. {pause}I was not waiting. I keep logs.'];
     const itsTime = h >= 5 && h < 11 ? ['Good morning. I do not sleep. Neither does the recorder.', 'Morning. Snappy usually says something cute here. I will not.']
       : h >= 11 && h < 17 ? ['Good afternoon. Your screen has been observed. For clips. Only for clips.', smooth ? 'Good afternoon. All systems nominal.' : 'Hello again.']
       : h >= 17 && h < 23 ? ['Good evening. Statistically, this is when the good clips happen.', 'Evening. I am ready. I am always ready.']
@@ -141,7 +141,7 @@
       Speech.say(pick(V(["{happy}Got it! {wink}That one's a keeper.", '{shine}Click! {happy}Saved and safe.', '{shine}Ooh, nice one!',
         '{happy}Saved! {open}I almost blinked. {pause}{wink}Almost.', '{happy}Into the collection it goes!',
         '{shine}Was that... {pause}legendary? {happy}I think that was legendary.'],
-      ['Saved.', 'Clip saved. Quality: acceptable.', 'Captured. Filed. Done.', 'That was a good one. I am allowed to say that.',
+      ['Saved.', 'Clip saved. Quality: acceptable.', 'Captured. Filed. Done.', '{proud}That was a good one. {pause}{flat}I am allowed to say that.', '{flat}You missed the first shot. {pause}I kept it in. For the record.', '{star}Did you see that? {pause}{flat}I mean. Clip saved.',
         'Saved. I did not blink. I have an eyelid now, so that was a choice.', 'Stored safely. As always.'])));
     }
   }
@@ -235,9 +235,8 @@
   Mascot.on((what, el) => {
     if (el.id !== 'mascot') return; // the one in the sidebar, not her stand-in during the tour
     if (offerTour(what)) return;
-    if (what === 'love' && chance(0.45)) Speech.say(pick(V(['{love}Hehe, that tickles!', '{love}Aww, you!', '{joy}Again! Again!'], ['Please stop.', '...That is acceptable.', 'I am logging this as affection.'])));
-    if (what === 'dizzy' && chance(0.7)) Speech.say(pick(V(['Whoa... {pause}the room is spinning...', 'Okay, okay! {pause}I see stars!'], ['My gyroscope is not rated for this.', 'The room is rotating. That is not in my specifications.'])));
-    if (what === 'rub' && chance(0.3)) Speech.say(pick(V(["{happy}Mmmh, that's nice...", '{happy}A little to the left... {pause}{wink}perfect.'], ['Unnecessary.', '...Continue.'])));
+    if (what === 'love' && chance(0.45)) Speech.say(pick(V(['{love}Hehe, that tickles!', '{love}Aww, you!', '{joy}Again! Again!'], ['{flat}Please stop.', '{shy}...That is acceptable.', '{shy}I am logging this as affection.', '{flat}I have a job, you know.'])));
+    if (what === 'dizzy' && chance(0.7)) Speech.say(pick(V(['Whoa... {pause}the room is spinning...', 'Okay, okay! {pause}I see stars!'], ['My gyroscope is not rated for this.', 'The room is rotating. {pause}{flat}You did that.'])));
   });
 
   // ----- while she works on something for you -----
@@ -271,10 +270,12 @@
 
   // ----- the settings tour -----
   Tour.define('settings', {
+    version: 2,
     scroller: 'settingsScroller',
     steps() {
       const s = state.settings;
       const g = state.status?.gpu;
+      const several = (state.options?.displays || []).length > 1;
       return [
         { pages: [
           "{worried}Whoa, sorry, the floor's slippery in here. {pause}{happy}Hi! I'm Snappy!",
@@ -292,6 +293,16 @@
           '{wink}Secret technique: {shine}there are two kinds of clips! {open}The whole replay...',
           `{open}...or a quick clip of just the last ${length(s.shortClipSeconds)}. {happy}This one sets how long the quick clip is.`,
         ] },
+        { fresh: true, targets: ['[data-setting="monitorDeviceName"]'], pages: several ? [
+          '{open}This picks the screen I watch. {shine}Or all of them at once!',
+          '{happy}Then every screen becomes its own video in the clip. {wink}You decide later which ones you keep.',
+        ] : [
+          '{open}This is the screen I watch. {wink}You only have one, so... {pause}{happy}that one!',
+        ] },
+        { fresh: true, targets: ['.screen-map'], pages: [
+          '{shine}Look, your desk! {open}Click a screen to leave it out.',
+          '{happy}I never record that one, whatever you press. {wink}What happens on screen two stays on screen two.',
+        ] },
         { targets: ['[data-hotkey="saveClipHotkey"]', '[data-hotkey="saveShortClipHotkey"]'],
           tryIt: "{shine}Want your own keys? Click one and press your combo. {wink}Or keep mine, they're pretty good.",
           liked: ['{shine}Ooh, good keys! {happy}My ears are ready.', "{happy}Got it! {wink}Press that and I'll be there."], pages: [
@@ -299,6 +310,16 @@
           '{happy}Click one and press whatever keys you like. {shine}I hear them even in the middle of a game!',
           "{open}Just pick something you won't hit by accident... {pause}{worried}I once saved forty clips of a loading screen. {pause}Don't ask.",
         ] },
+        { fresh: true, targets: ['[data-hotkey="markMomentHotkey"]'], pages: [
+          '{shine}Something amazing just happened, {open}but the game keeps going? {happy}Press this one!',
+          "{open}It puts a little marker there. {shine}Save the clip whenever you like, and you'll find the moment on its timeline.",
+        ] },
+        { fresh: true, targets: ['[data-hotkey="screenshotHotkey"]'], pages: [
+          '{happy}And this one takes a picture instead of a clip. {wink}I am a camera, after all.',
+        ] },
+        ...(several ? [{ fresh: true, targets: ['[data-hotkey="switchScreenHotkey"]'], pages: [
+          '{open}Moved your game to the other screen? {shine}This key makes me look over there, {happy}and flashes the screen I picked.',
+        ] }] : []),
         { targets: ['[data-setting="micDevice"]'],
           tryIt: '{shine}Pick your mic, then say something nice. {happy}Watch the bar!',
           liked: ['{shine}I can hear you! {happy}Hi! Hello!', '{happy}Got it, that one. {wink}Testing, testing!'], pages: [
@@ -311,12 +332,40 @@
           '{joy}Ooh, my favorite! {shine}Turn this on and your voice and the game get their own tracks.',
           "{happy}Then you can turn yourself down later. {open}Or cut that one embarrassing scream. {pause}{wink}I won't tell.",
         ] },
+        { fresh: true, targets: ['[data-setting="splitAudioByProgram"]'], pages: [
+          '{shine}It gets better! {open}With this on, every program has its own track: the game, your call, your music.',
+          "{happy}So you can keep the game and drop the song. {wink}Even if it's a great song.",
+        ] },
         { targets: ['[data-setting="encoder"]'], pages: g ? [
           "{open}This one decides who does the heavy lifting. {worried}Right now your graphics card won't help me...",
           `{worried}...because the ${g.vendor === 'nvidia' ? 'NVIDIA' : 'AMD'} driver needs an update. {shine}Do that and I'll switch over by myself!`,
         ] : [
           '{open}This one decides who does the heavy lifting. {shine}Automatic lets your graphics card do it, so your games keep their FPS.',
           "{happy}Just leave it on Automatic. {open}It's smart. {pause}{wink}Like me!",
+        ] },
+        { fresh: true, targets: ['[data-action="addClipFolder"]'], pages: [
+          "{open}Clips on another drive, or a USB stick? {happy}Add the folder here, and they show up in your library whenever it's plugged in.",
+        ] },
+        { fresh: true, targets: ['[data-setting="storageLimitEnabled"]'], pages: [
+          '{open}Clips pile up. {worried}Trust me, I carry them. {shine}Give me a limit and I tidy up by myself.',
+          '{happy}Oldest ones first, into the Recycle Bin. {love}Your favorites, I never touch.',
+        ] },
+        { fresh: true, targets: ['[data-setting="trimMode"]'], pages: [
+          '{open}When you cut a clip: {shine}Fast is instant, but can start up to a second early. {happy}Precise cuts on the exact frame, and takes a bit longer.',
+        ] },
+        { fresh: true, targets: ['[data-setting="showNotificationOnSave"]'], pages: [
+          "{shine}That little me in the corner when you save a clip? {open}You can turn her off here. {pause}{puppy}But... {pause}you wouldn't, right?",
+        ] },
+        { fresh: true, targets: ['[data-action="wardrobe"]'], pages: [
+          "{joy}My wardrobe! {shine}Outfits, whole new looks, and everything we've been through.",
+          '{wink}Shortcut: {happy}click my name up in the corner, any time.',
+        ] },
+        { fresh: true, targets: ['.nav-item[data-view="studio"]'], pages: [
+          '{shine}One more room: the Studio! {open}Put your webcam, pictures or your key presses on top of your clips.',
+        ] },
+        { fresh: true, targets: ['.editor-btn'], pages: [
+          '{star}And my newest one, the editor! {open}Several clips, music, text and transitions, all in one video.',
+          "{worried}It's early access, so things may wobble. {happy}Your clips are safe either way, it never changes them.",
         ] },
         { pages: [
           "{shine}And that's everything! {hop}{happy}You're officially a pro.",
@@ -384,7 +433,31 @@
   // ----- the clip tour -----
   const tab = (name) => () => document.querySelector(`#editTabs [data-tab="${name}"]`)?.click();
   const isTab = (name) => !!document.querySelector(`#editTabs [data-tab="${name}"].active`);
+  // a clip of several screens: how to look at them, and how to keep only one (part of the clip tour when the clip has
+  // them, and a little tour of its own the first time you open one that does)
+  const severalScreens = () => (window.Screens?.separate(state.current) || []).length > 1;
+  const screenSteps = () => (!severalScreens() ? [] : [
+    { fresh: true, before: tab('trim'), targets: ['#screensSwitch'],
+      tryIt: '{shine}Click around! {happy}They all stay in step.',
+      liked: ['{happy}There it is!', '{shine}Cinema mode!'], pages: [
+      '{shine}This clip has every screen in it, each one its own video! {open}Up here you pick: next to each other, or one at a time.',
+    ] },
+    { fresh: true, before: tab('trim'), targets: ['#onlyScreen'], pages: [
+      '{open}Only need one of them? {shine}Tick this and pick the screen, then save or replace.',
+      "{happy}Only that one stays, with all the sound. {wink}You don't even have to cut anything.",
+    ] },
+    { fresh: true, before: tab('crop'), targets: ['.crop-screens'], pages: [
+      '{open}Or the other way round: {happy}all of them in one wide picture, saved as a new clip. {wink}Great for showing off your setup.',
+    ] },
+  ]);
+  Tour.define('screens', {
+    onStart() { document.getElementById('video')?.pause(); },
+    onEnd() { tab('trim')(); },
+    steps: () => [...screenSteps(), { pages: ["{happy}That's all there is to it! {hop}{wink}More screens, more fun."] }],
+  });
   Tour.define('clip', {
+    version: 2,
+    covers: () => (severalScreens() ? ['screens'] : []),
     onStart() { document.getElementById('video')?.pause(); },
     onEnd() { tab('trim')(); },
     steps() {
@@ -402,6 +475,10 @@
           "{happy}Happy with your cut? {open}'Save as new clip' makes a copy and keeps the original safe.",
           "{worried}'Replace' swaps the original out... {pause}{wink}but it waits in the Recycle Bin, just in case.",
         ] },
+        ...screenSteps(),
+        ...(document.querySelector('#markers .marker') ? [{ fresh: true, before: tab('trim'), targets: ['#markers .marker'], pages: [
+          '{shine}See that little mark? {open}You pressed the moment key there. {happy}Click it and we jump right to it.',
+        ] }] : []),
         { before: tab('trim'), targets: ['#editTabs'], pages: [
           '{shine}And up here are my favorite tools! {open}Trim, Audio and Crop.',
         ] },
@@ -442,6 +519,22 @@
           '{shine}Sharing time! {open}This one makes a small copy that fits on Discord...',
           '{happy}...and this one copies the clip, so you can paste it straight into any chat.',
         ] },
+        { fresh: true, targets: ['#clipTitle'], pages: [
+          `{open}Click the name to call it something better. {wink}"Desktop" isn't doing it justice.`,
+        ] },
+        { fresh: true, targets: ['#clipFolderBtn', '#favBtn'], pages: [
+          '{happy}Put it in a folder here, {shine}or give it a star! {love}Starred clips are never tidied away.',
+        ] },
+        { fresh: true, targets: ['#frameBtn'], pages: [
+          '{shine}Perfect moment on screen? {happy}This saves exactly that picture.',
+        ] },
+        { fresh: true, targets: ['#speedSelect'], pages: [
+          '{open}Too fast to see what happened? {smug}Slow it down here. {happy}Only for watching, the clip stays as it is.',
+        ] },
+        { fresh: true, targets: ['#backBtn'], pages: [
+          '{open}And back in your library: {shine}Select lets you pick a few clips and join them into a montage.',
+          "{happy}Import brings in old ones from other recorders. {wink}They'll like it here.",
+        ] },
         { pages: [
           "{happy}That's all! {open}Anything you tried is still there, {wink}there's a reset for everything.",
           '{shine}Now go make something awesome. {hop}',
@@ -465,5 +558,5 @@
     if (what === 'news') { store.set('snappy.version', '0.0.1'); whatsNew(); }
   }
 
-  window.Talk = { greet, clipSaved, clipOpened, statusChanged, updateChanged, workLine, doneLine, settingChanged, debug };
+  window.Talk = { V, greet, clipSaved, clipOpened, statusChanged, updateChanged, workLine, doneLine, settingChanged, debug };
 })();

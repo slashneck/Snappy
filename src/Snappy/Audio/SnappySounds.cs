@@ -527,6 +527,9 @@ internal static class SnappySounds
             "scan" => Render(1.1,
                 new Note(880, 0.05, 0.0, Gain: 0.04), new Note(1320, 0.05, 0.1, Gain: 0.04), new Note(880, 0.05, 0.2, Gain: 0.04),
                 new Note(1320, 0.05, 0.3, Gain: 0.04), new Note(600, 0.6, 0.45, "triangle", 0.05, 2.4)),
+            // the cat's ears, petted: a low, soft rumble that swells and fades like breathing
+            "purr" => Render(1.6, Enumerable.Range(0, 38).Select(i =>
+                new Note(i % 2 == 0 ? 62 : 70, 0.036, i * 0.041, "triangle", 0.11 * Math.Sin(Math.PI * (i + 1) / 39))).ToArray()),
             // a coin: two quick bright notes
             "coin" => Render(0.6, new Note(987.8, 0.08, 0, Gain: 0.06), new Note(1318.5, 0.45, 0.08, Gain: 0.06)),
             // a dramatic entrance: a low swell

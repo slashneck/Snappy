@@ -10,6 +10,7 @@ const Editor = (() => {
     lanes: [], lanesLoaded: false, laneSource: false,
     crop: null, aspect: 'free', cropApplied: false,
     screen: '', // a clip of every screen: which one to keep ('' the main one, 'screen-2'..., 'all' side by side)
+    only: false, // keep just that one, the others go
     selectedRegion: null,
     view: null, // the part of the clip the audio tracks show, { start, end } in seconds, null = all of it
   };
@@ -20,6 +21,7 @@ const Editor = (() => {
     close();
     ed.clip = clip;
     setTab('trim');
+    renderOnly();
     try {
       ed.info = await snappy.call('clip.info', { id: clip.id });
     } catch (err) {
@@ -39,6 +41,8 @@ const Editor = (() => {
     ed.aspect = 'free';
     ed.cropApplied = false;
     ed.screen = '';
+    ed.only = false;
+    $('#onlyScreen').hidden = true;
     window.Screens?.pick(null);
     showCropped();
     ed.selectedRegion = null;
@@ -50,7 +54,7 @@ const Editor = (() => {
   }
 
   const audioEdited = () => ed.lanes.some((l) => l.muted || Math.abs(l.volume - 1) > 0.001 || l.mutes.length > 0);
-  const hasEdits = () => !!ed.crop || audioEdited() || !!ed.screen;
+  const hasEdits = () => !!ed.crop || audioEdited() || !!ed.screen || ed.only;
 
   function setTab(tab) {
     ed.tab = tab;
@@ -67,7 +71,7 @@ const Editor = (() => {
   }
 
   function renderTabs() {
-    const marks = { trim: state.trim.touched, audio: audioEdited(), crop: !!ed.crop || !!ed.screen };
+    const marks = { trim: state.trim.touched, audio: audioEdited(), crop: !!ed.crop || ed.screen === 'all' };
     $$('#editTabs button').forEach((b) => b.classList.toggle('edited', !!marks[b.dataset.tab]));
     updateTrimUI();
     document.dispatchEvent(new CustomEvent('snappy:changed'));
@@ -509,20 +513,34 @@ const Editor = (() => {
     setCropApplied(true);
   }
 
-  // A clip saved one video per screen: which one to keep. Another screen, or all of them side by side, is saved as a
-  // new clip with this clip's sound; the main one is edited like any clip.
+  // A clip saved one video per screen. It's edited as it is, every screen along with it, unless you say otherwise: the
+  // tick box next to the save buttons keeps only one of them (with the clip's sound), in the crop tab they can all be
+  // put side by side into one picture.
+  const screensOf = () => (window.Screens?.separate(state.current) || []).slice().sort((a, b) => a.x - b.x || a.y - b.y);
+  function renderOnly() {
+    const screens = screensOf(), box = $('#onlyScreen');
+    box.hidden = screens.length < 2 || !ed.clip;
+    if (box.hidden) { box.innerHTML = ''; return; }
+    box.innerHTML = `<label class="only-tick" title="Save it with just one of its screens, and the sound"><input type="checkbox" id="onlyTick"${ed.only ? ' checked' : ''}>Only one screen</label>
+      ${ed.only ? `<div class="segmented">${screens.map((s) => `<button data-only="${esc(s.file)}" class="${ed.screen === s.file ? 'active' : ''}">${esc(s.name)}</button>`).join('')}</div>` : ''}`;
+  }
+  function setOnly(on, file) {
+    // (ticked: the one you're looking at, or the main one)
+    const keep = on ? file ?? window.Screens?.showing ?? '' : '';
+    ed.only = on;
+    setScreen(keep);
+  }
   function keepPicker() {
-    const screens = (window.Screens?.separate(state.current) || []).slice().sort((a, b) => a.x - b.x || a.y - b.y);
-    if (screens.length < 2) return '';
-    return `<div class="crop-screens"><span class="hint">Keep</span><div class="segmented">${screens.map((s) => `
-      <button data-keep="${esc(s.file)}" class="${ed.screen === s.file ? 'active' : ''}">${esc(s.name)}${s.file === '' ? ' (main)' : ''}</button>`).join('')}
-      <button data-keep="all" class="${ed.screen === 'all' ? 'active' : ''}">All side by side</button></div></div>`;
+    if (screensOf().length < 2) return '';
+    return `<div class="crop-screens"><span class="hint">Screens</span><div class="segmented">
+      <button data-keep="" class="${ed.screen === 'all' ? '' : 'active'}">${ed.only ? 'Only one' : 'Separate'}</button>
+      <button data-keep="all" class="${ed.screen === 'all' ? 'active' : ''}">All in one picture</button></div></div>`;
   }
   // A clip of every screen in the player: in the crop tab, the screen picked to keep (all of them side by side), or the
   // main one alone for the crop box to measure; a crop being previewed needs it alone too; otherwise the switch decides.
   function syncScreens() {
     const crop = ed.clip && ed.tab === 'crop';
-    window.Screens?.pick(crop ? ed.screen || '' : ed.cropApplied ? '' : null);
+    window.Screens?.pick(crop ? ed.screen || '' : ed.cropApplied ? '' : ed.only ? ed.screen : null);
   }
   // the player's own switch was clicked: cropping needs the main screen alone, so the crop tab makes way
   if (window.Screens) {
@@ -534,17 +552,20 @@ const Editor = (() => {
 
   function setScreen(file) {
     ed.screen = file || '';
+    if (ed.screen === 'all') ed.only = false;
     if (ed.screen) { ed.crop = null; ed.aspect = 'free'; setCropApplied(false); }
     $('#cropLayer').hidden = ed.tab !== 'crop' || !!document.fullscreenElement || ed.cropApplied || !!ed.screen;
     syncScreens();
-    renderCropPane();
+    if (ed.tab === 'crop') renderCropPane();
+    renderOnly();
     renderTabs();
+    updateTrimUI();
   }
 
   function renderCropPane() {
     if (ed.screen) {
       $('#cropPane').innerHTML = `${keepPicker()}
-        <span class="hint">${ed.screen === 'all' ? 'Every screen where it sits on your desktop, in one picture.' : 'Just this screen, with the clip\u2019s sound.'} Saved as a new clip; cropping works on the main screen.</span>`;
+        <span class="hint">${ed.screen === 'all' ? 'Every screen where it sits on your desktop, in one picture. Saved as a new clip.' : 'Only this screen gets saved, as it is. Cropping works on the main one.'}</span>`;
       return;
     }
     if (ed.cropApplied) {
@@ -664,11 +685,13 @@ const Editor = (() => {
     const end = () => { if (drag) { drag = null; renderCropPane(); } };
     layer.addEventListener('pointerup', end);
     layer.addEventListener('pointercancel', end);
+    $('#onlyScreen').addEventListener('change', (e) => { if (e.target.id === 'onlyTick') setOnly(e.target.checked); });
+    $('#onlyScreen').addEventListener('click', (e) => { const b = e.target.closest('[data-only]'); if (b) setOnly(true, b.dataset.only); });
     $('#cropPane').addEventListener('click', (e) => {
       const a = e.target.closest('[data-aspect]');
       if (a) { setAspect(a.dataset.aspect); return; }
       const keep = e.target.closest('[data-keep]');
-      if (keep) { setScreen(keep.dataset.keep); return; }
+      if (keep) { if (keep.dataset.keep === 'all' || ed.screen === 'all') setScreen(keep.dataset.keep); return; }
       const pick = e.target.closest('[data-screen-pick]');
       if (pick) { pickScreen(Number(pick.dataset.screenPick)); return; }
       if (e.target.closest('[data-crop-apply]')) { setCropApplied(true); return; }
@@ -692,7 +715,8 @@ const Editor = (() => {
       replace,
       crop: ed.crop ? { x: ed.crop.x, y: ed.crop.y, width: ed.crop.w, height: ed.crop.h } : null,
       audio: ed.lanes.map((l) => ({ track: l.track, volume: l.volume, muted: l.muted, mutes: l.mutes.map((m) => ({ start: m.start, end: m.end })) })),
-      screen: replace ? null : ed.screen || null,
+      screen: ed.screen || null,
+      only: ed.only,
     };
   }
 
@@ -700,7 +724,8 @@ const Editor = (() => {
     const clip = state.current;
     if (!clip || state.busy || !(state.trim.touched || hasEdits())) return;
     if (replace) {
-      const ok = await modal({ title: 'Replace the original?', text: 'The unedited clip goes to the Recycle Bin, so you can still restore it.', ok: 'Replace', danger: true });
+      const ok = await modal({ title: 'Replace the original?', text: ed.only ? `Only ${screensOf().find((s) => s.file === ed.screen)?.name || 'one screen'} stays, with the sound. The original goes to the Recycle Bin with every screen, so you can still restore it.`
+        : 'The unedited clip goes to the Recycle Bin, so you can still restore it.', ok: 'Replace', danger: true });
       if (!ok) return;
     }
     const spec = buildSpec(replace);

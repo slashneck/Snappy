@@ -1,5 +1,5 @@
 // Snappy shows you around: the page dims, the setting she talks about stays lit, and she hops over to it.
-//   Tour.start(name)   run a tour ('settings'); Tour.seen(name) tells whether it ran before
+//   Tour.start(name)   run a tour ('settings', 'clip', 'screens'); Tour.seen(name) tells whether it ran before
 // A tour is a list of steps: what to light up, and what she says (pages of text, each with its own face). On a step
 // with tryIt, the lit setting can be changed right there, and she reacts when you do.
 (() => {
@@ -12,7 +12,11 @@
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
+  // A tour with new steps in it since someone took it gets a higher version, and those steps are marked fresh: they're
+  // offered on their own then.
   const tours = {};
+  const took = (name) => Number(store.get(seenKey(name)) || 0);
+  const versionOf = (name) => tours[name]?.version || 1;
   let run = null;
 
   // The rows a step is about, or just their controls (the dropdown, the hotkey, the switch) when it's your turn.
@@ -173,7 +177,7 @@
 
   // You changed the setting she lit up: she's delighted, and the button says Next instead of Later.
   async function changed() {
-    if (!run) return;
+    if (!run || run.loading) return; // (her own doing, getting the step ready)
     const step = run.steps[run.index];
     if (step?.done?.()) { run.writer?.finish(); show(run.index + 1); return; }
     if (!step?.tryIt || step.done) return;
@@ -208,7 +212,8 @@
     if (!run) return;
     const r = run;
     run = null;
-    store.set(seenKey(r.name), '1');
+    store.set(seenKey(r.name), String(versionOf(r.name)));
+    for (const other of r.covers) store.set(seenKey(other), String(versionOf(other)));
     if (r.writer && !r.writer.finished) { r.writer.muted = true; r.writer.finish(); }
     Mascot.talking(false);
     r.skip.classList.remove('in');
@@ -231,12 +236,14 @@
     }, completed ? 750 : 150);
   }
 
-  async function start(name) {
+  async function start(name, { fresh = false } = {}) {
     if (run || !tours[name] || window.Speech?.waiting || window.Events?.running) return;
     // (tours are Snappy's: if the Program is the camera right now, it hands her back first)
-    if (window.Events?.skin === 'program') { Events.unswap(); setTimeout(() => start(name), 900); return; }
+    if (window.Events?.skin === 'program') { Events.unswap(); setTimeout(() => start(name, { fresh }), 900); return; }
     const def = tours[name];
-    const steps = def.steps().filter((s) => !s.targets || s.before || rectOf(s.targets));
+    const all = def.steps();
+    const steps = (fresh ? [{ pages: [pick(['{shine}Okay! {happy}Only the new things, {wink}promise.', '{joy}New stuff! {happy}Follow me!'])] }, ...all.filter((s) => s.fresh), all[all.length - 1]] : all)
+      .filter((s) => !s.targets || s.before || rectOf(s.targets));
     if (!steps.length) return;
     window.Speech?.hush();
     const root = document.createElement('div');
@@ -261,7 +268,7 @@
     setTimeout(() => skip.classList.add('in'), 700);
     Mascot.mount(root.querySelector('.tour-mascot'));
     Events.dressCopy(root.querySelector('.tour-mascot'));
-    run = { name, steps, root, skip, index: 0, page: 0, turn: 0, scroller: def.scroller, entered: false, unsolo: Mascot.solo(root.querySelector('.tour-mascot')) };
+    run = { name, steps, covers: def.covers?.() || [], root, skip, index: 0, page: 0, turn: 0, scroller: def.scroller, entered: false, unsolo: Mascot.solo(root.querySelector('.tour-mascot')) };
     const me = run;
 
     root.addEventListener('click', (e) => {
@@ -302,15 +309,19 @@
   // means not again: it's still there under Settings, Snappy.
   const offered = new Set();
   function offer(name) {
-    if (run || !tours[name] || offered.has(name) || store.get(seenKey(name)) === '1') return;
+    if (run || !tours[name] || offered.has(name) || took(name) >= versionOf(name)) return;
     if (!window.Speech?.enabled || window.Speech.waiting || window.Events?.running) return;
     offered.add(name);
-    const where = name === 'clip' ? 'player' : 'settings';
-    Speech.say(name === 'clip' ? '{shine}First clip? {pause}Want me to show you everything you can do with it?' : '{shine}Want me to show you around the settings?', {
+    const where = name === 'settings' ? 'settings' : 'player';
+    if (window.Events?.skin === 'program') return; // (she doesn't do tours, and Snappy offers it when she's back)
+    const fresh = took(name) > 0;
+    Speech.say(fresh ? (name === 'clip' ? '{shine}There are new things you can do with a clip! {pause}Want to see? Just the new ones.' : "{shine}There's new stuff in here! {pause}Want a quick look? Just the new things.")
+      : name === 'screens' ? '{shine}Ooh, this clip has more than one screen! {pause}Want to see what you can do with that?'
+      : name === 'clip' ? '{shine}First clip? {pause}Want me to show you everything you can do with it?' : '{shine}Want me to show you around the settings?', {
       kind: 'news', key: 'tour', interrupt: true,
       actions: [
-        { label: 'Yes, show me!', fn: () => { if (state.view === where) start(name); } },
-        { label: 'Nah', fn: () => { store.set(seenKey(name), '1'); Speech.say("{wink}Okay! {happy}If you change your mind, it's under Settings, Snappy.", { kind: 'news', interrupt: true }); } },
+        { label: 'Yes, show me!', fn: () => { if (state.view === where) start(name, { fresh }); } },
+        { label: 'Nah', fn: () => { store.set(seenKey(name), String(versionOf(name))); Speech.say("{wink}Okay! {happy}If you change your mind, it's under Settings, Snappy.", { kind: 'news', interrupt: true }); } },
       ],
     });
   }
@@ -318,8 +329,11 @@
   window.Tour = {
     start,
     offer,
+    get all() { return Object.keys(tours); },
+    steps: (name) => tours[name]?.steps() || [],
     define(name, def) { tours[name] = def; },
-    seen: (name) => store.get(seenKey(name)) === '1',
+    // took it, with everything that's in it by now
+    seen: (name) => took(name) >= versionOf(name),
     get active() { return !!run; },
   };
 })();

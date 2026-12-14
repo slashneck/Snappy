@@ -101,6 +101,7 @@
     if (host._gen !== gen) return;
     host.hidden = true;
     host.classList.remove('in', 'leaving', 'done');
+    if (ok) Feel.exported((Date.now() - me.shownAt) / 1000);
   }
 
   window.Work = { begin, progress, end, get busy() { return !!job; } };

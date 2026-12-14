@@ -18,6 +18,48 @@
   // then has the exchange in `talk` with her (['p' or 's', line] each), or its usual one.
   // Achievements are never named here: there are some to find, that's all.
   const NOTES = {
+    '1.8.0': {
+      title: 'The expression update.',
+      intro: ['{shine}Patch notes! {pause}{joy}And this time they are all about ME!', '{love}I got so many feelings. {pause}{worried}What do I do with all of them?'],
+      sections: [
+        { name: 'New', kind: 'new', items: [
+          { text: 'Expressions. I laugh, cry, get shy, proud, confused and starstruck, with my whole body, and when it fits what is going on.', gag: 'faces' },
+          { text: 'You can pet me. Slowly, with the pointer. Poke me too often and I have had enough of you for a while.', say: '{smug}I hold grudges. {pause}{love}For about twenty seconds.' },
+          { text: 'Every rare look has a move of its own. Put one on and see.', gag: 'groom' },
+          { text: 'When Snappy asks you something, I come and sit on the window. Even before you delete a favorite.', say: '{puppy}Especially then.' },
+          { text: 'The Program got a proper eye, faces of her own, and she visits. Stare at her, hand her a clip. Type her name and she comes.', by: 'program',
+            read: 'The Program got a proper eye, faces of her own, and... {pause}{wide}Why am I in the patch notes.', talk: [
+              ['s', '{joy}Because you got an UPDATE!'],
+              ['p', '{flustered}I did not ask for an update. {pause}I was fine.'],
+              ['s', '{smug}It says here that they can have a staring contest with you.'],
+              ['p', '{flustered}That is a... {pause}stress test.'],
+              ['s', '{shine}Are you BLUSHING?'],
+              ['p', '{flustered}It is the lighting. {pause}{annoyed}Next item. {pause}Now.'],
+            ] },
+          { text: 'A switch in the wardrobe: Make it cute. It turns into my room, with a window, a lamp and a plant to water.', say: '{shine}My own plant! {pause}{worried}Please water it.' },
+          { text: 'Clips of several screens: tick "Only one screen" next to the save buttons to keep just that one, with the sound.', say: '{happy}And the first clip like that comes with a little tour.' },
+        ] },
+        { name: 'Better', kind: 'better', items: [
+          { text: 'I move like I have a body. Jumps, landings and flips start from wherever I am, so nothing snaps back any more.', gag: 'moves' },
+          { text: 'New tray icon, and the outfits move along with me, down to the cat tail.', say: '{happy}It swishes.' },
+        ] },
+        { name: 'Fixed', kind: 'fixed', items: [
+          { text: 'I blinked in the middle of my own expressions.', say: '{flat}Very hard to look dramatic like that.' },
+          { text: 'The corner pop-up froze on its last picture after a clip saved. Now I look around until I leave.' },
+          { text: 'Uninstalling left some files of mine behind. It cleans up properly now, and still never touches your clips.', by: 'program', talk: [
+            ['s', '{shock}Why would anyone need that?!'],
+            ['p', '{soft}Nobody will. {pause}{closed}I tested it for a friend.'],
+          ] },
+        ] },
+        { name: 'Known issues', kind: 'known', items: [
+          { text: 'The games are still incredibly unbalanced.', by: 'program', talk: [
+            ['s', '{puppy}Next update?'],
+            ['p', '{roll}You said that three updates ago.'],
+          ] },
+        ] },
+      ],
+      outro: ['{happy}That is everything!', "{love}Come and pet me sometime. {pause}{wink}I'm in the corner."],
+    },
     '1.7.0': {
       title: 'The editor update. Early access.',
       intro: ["{shine}Big news first: {pause}I'm officially on Patchbay! {pause}{joy}And I got my own little explainer video!", '{smug}A star is born. {pause}{wink}Now, the patch notes.'],
@@ -213,6 +255,14 @@
     },
   };
 
+  // one of her moves, on the Snappy who's reading, and waiting until she's done with it
+  const body = (a) => a.root.querySelector('.actor-mascot');
+  const acting = (ctx, a, move) => { ctx.check(); a.look(null); Motion.play(body(a), move); };
+  const still = async (ctx, a) => {
+    await ctx.wait(200);
+    for (let t = 0; t < 7000 && Motion.busy(body(a)); t += 100) await ctx.wait(100);
+  };
+
   // What she does along with some of her remarks.
   const GAGS = {
     // a ring round her name, up in the corner: that's where the wardrobe is
@@ -230,6 +280,34 @@
         Speech.tune('chime', 0.5);
       }
       await S(line);
+    },
+    // a few of the new faces, one after the other
+    async faces(ctx, a, S) {
+      for (const [move, line] of [['laugh', 'This is me laughing!'], ['shy', 'Shy...'], ['sus', 'Suspicious.'], ['star', 'And THIS is me seeing your best clip!']]) {
+        acting(ctx, a, move);
+        await S(line, { hold: 500 });
+        await still(ctx, a);
+      }
+    },
+    // the cat ears, and what comes with them
+    async groom(ctx, a, S) {
+      a.dress(Events.markup('catgirl'));
+      Speech.tune('coin', 0.6);
+      await ctx.wait(500);
+      a.hush();
+      Motion.special(body(a), true);
+      await still(ctx, a);
+      await S('{flat}...You saw nothing.', { hold: 900 });
+      a.dress(null);
+    },
+    // up, over and down again, each from where the last one left her
+    async moves(ctx, a, S) {
+      a.hush();
+      for (const move of ['bounce', 'flip', 'bigjump']) {
+        acting(ctx, a, move);
+        await still(ctx, a);
+      }
+      await S('{joy}Ten out of ten!', { hold: 700 });
     },
     async twirl(ctx, a, S, line) {
       a.twirl();
@@ -412,7 +490,7 @@
           prog = Program.program(ctx);
           const talk = Program.dialogue(a, prog);
           await ctx.wait(700);
-          await talk.program(it.text, { hold: 900 });
+          await talk.program(it.read || it.text, { hold: 900 }); // (read: what she says instead of reading it out word for word)
           if (it.talk) {
             for (const [who, line] of it.talk) await (who === 'p' ? talk.program : talk.snappy)(line, { hold: 900 });
           } else {

@@ -23,6 +23,12 @@
     "cols": 13,
     "fps": 30
   },
+  "rest": {
+    "frames": 18,
+    "size": 128,
+    "cols": 13,
+    "fps": 30
+  },
   "faces": {
     "frames": 13,
     "size": 128,

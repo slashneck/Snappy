@@ -10,11 +10,11 @@
     <rect x="10" y="54" width="180" height="128" rx="44" fill="#1d262d" stroke="#0a0a0a" stroke-width="8"/>
     <circle cx="100" cy="118" r="34" fill="#0b1318" stroke="#2a3a44" stroke-width="6"/>
     <clipPath id="pg-socket"><circle cx="100" cy="118" r="31"/></clipPath>
-    <g clip-path="url(#pg-socket)"><g class="pg-look"><circle class="pg-iris" cx="100" cy="118" r="14" fill="#8fe6ff"/><circle cx="95" cy="113" r="4" fill="#fff" opacity=".75"/></g>
+    <g clip-path="url(#pg-socket)"><g class="pg-look"><g class="pg-gl"><g class="pg-il"><circle class="pg-iris" cx="100" cy="118" r="14" fill="#8fe6ff"/><circle cx="95" cy="113" r="4" fill="#fff" opacity=".75"/></g></g></g>
     <g class="pg-buffer" fill="#8fe6ff"><circle class="pg-dot" cx="100" cy="118" r="5" style="--a: 0deg"/>
       <circle class="pg-dot" cx="100" cy="118" r="5" fill-opacity=".7" style="--a: 120deg"/><circle class="pg-dot" cx="100" cy="118" r="5" fill-opacity=".45" style="--a: 240deg"/></g>
     <path class="pg-smile" d="M84 124 Q100 104 116 124" fill="none" stroke="#8fe6ff" stroke-width="7" stroke-linecap="round"/>
-    <rect class="pg-lid" x="66" y="84" width="68" height="68" fill="#1d262d"/></g>
+    <rect class="pg-low" x="40" y="74" width="120" height="88" fill="#1d262d" stroke="#31505e" stroke-width="5"/><rect class="pg-lid" x="40" y="74" width="120" height="88" fill="#1d262d" stroke="#31505e" stroke-width="5"/><g class="pg-lids">${ProgramEye.LIDS}</g></g>
     <circle class="pg-ring" cx="100" cy="118" r="34" fill="none" stroke="#8fe6ff" stroke-width="4"/>
     <circle class="pg-rec" cx="158" cy="82" r="6.5" fill="#2a3a44" stroke="#0a0a0a" stroke-width="3"/>
     <clipPath id="pg-body"><rect x="14" y="58" width="172" height="120" rx="40"/></clipPath>
@@ -333,16 +333,20 @@
   Speech.skinChatter = {
     program: [
       'Clips are being recorded. As usual.',
-      'I am in the camera now. It is roomy.',
-      'Snappy is on a break. I am covering. Badly, apparently.',
+      '{flat}I am in the camera now. It is roomy.',
+      'Snappy is on a break. I am covering. {pause}{flat}Badly, apparently.',
       'Your replay buffer is ready. I checked. Twice.',
       'This body has a record light. I keep looking at it.',
       'I do not know how she blinks this much.',
-      'Status: adorable. Snappy made me say that.',
+      'Status: adorable. {pause}{flat}Snappy made me say that.',
       'Snappy left me a list of things to say. This is item one. There is only item one.',
       'Please do not poke the camera. Snappy says it tickles. I do not know what that means.',
       'I have organized nothing. I was told not to touch anything.',
-      'Everything is nominal. She would want me to say it with more feeling. Everything is nominal!',
+      'Everything is nominal. {pause}She would want me to say it with more feeling. {pause}{joy}Everything is nominal! {pause}{flat}Never again.',
+      '{flat}I am not annoyed. {pause}This is what focus looks like.',
+      '{sus}You opened settings earlier and changed nothing. {pause}I noticed.',
+      'She hums when she records. {pause}{shy}I kept the recordings.',
+      '{flat}I could run this whole app without her. {pause}...It would be quiet. {pause}{sad}Very quiet.',
       'Your clips are safe. I would know. I am the clips now.',
     ],
   };

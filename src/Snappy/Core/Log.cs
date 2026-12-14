@@ -42,9 +42,11 @@ public static class AppPaths
 #if DEBUG
     /// <summary>
     /// Development only: SNAPPY_DATA_DIR gives a test run its own settings, caches, clips folder and single-instance
-    /// lock, so it can never touch (or collide with) a real Snappy running on the same PC.
+    /// lock, so it can never touch (or collide with) a real Snappy running on the same PC. A copy with a
+    /// dev-copy.txt next to its exe keeps all of that in a folder there.
     /// </summary>
-    private static string? TestRoot => Environment.GetEnvironmentVariable("SNAPPY_DATA_DIR") is { Length: > 0 } d ? d : null;
+    private static string? TestRoot => Environment.GetEnvironmentVariable("SNAPPY_DATA_DIR") is { Length: > 0 } d ? d
+        : File.Exists(Path.Combine(AppContext.BaseDirectory, "dev-copy.txt")) ? Path.Combine(AppContext.BaseDirectory, "data") : null;
 #else
     private static string? TestRoot => null;
 #endif
@@ -52,7 +54,8 @@ public static class AppPaths
     public static bool IsIsolatedTestRun => TestRoot != null;
 
     /// <summary>Appended to mutex/event names so an isolated test instance doesn't talk to the real one.</summary>
-    public static string InstanceSuffix => IsIsolatedTestRun ? "-isolated-test" : "";
+    public static string InstanceSuffix => TestRoot is { } t
+        ? "-test-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(t.ToLowerInvariant())))[..8] : "";
 
     public static string DataDir
     {

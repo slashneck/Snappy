@@ -11,7 +11,7 @@
     <AssemblyName>Snappy</AssemblyName>
     <ApplicationIcon>Assets\snappy.ico</ApplicationIcon>
     <RootNamespace>Snappy</RootNamespace>
-    <Version>1.7.1</Version>
+    <Version>1.8.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Snappy</Product>
     <Company>Snappy</Company>
@@ -29,6 +29,8 @@
     <None Include="..\..\ffmpeg\ffmpeg.exe" Link="ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\ffmpeg\LICENSE" Link="ffmpeg\LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <None Update="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Local development tools never ship. -->
+    <None Remove="wwwroot\dev\**" Condition="'$(Configuration)' == 'Release'" />
     <EmbeddedResource Include="Assets\*.ico;Assets\*.png;Assets\*.wav;Assets\*.json" LogicalName="Snappy.Assets.%(Filename)%(Extension)" />
   </ItemGroup>
 

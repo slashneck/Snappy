@@ -1,0 +1,15 @@
+/* The playground (play.js): a stage with the ground on the left, every button on the right. */
+#playView { display: flex; flex-direction: column; min-height: 0; }
+.pl { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; padding: 0 16px 16px; }
+.pl-stage { position: relative; overflow: hidden; border-radius: var(--radius); background: radial-gradient(ellipse at 50% 85%, #1a1a20, #0c0c0e 70%); box-shadow: inset 0 0 0 1px var(--line); }
+.pl-ground { position: absolute; left: 0; right: 0; bottom: calc(18% + 24px); height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .18) 20%, rgba(255, 255, 255, .18) 80%, transparent); }
+.pl-her { position: absolute; left: 50%; bottom: 18%; width: 280px; height: 280px; margin-left: -140px; cursor: grab; touch-action: none; }
+.pl-her:active { cursor: grabbing; }
+.pl-her svg { overflow: visible; }
+.pl-readout { position: absolute; left: 14px; bottom: 12px; margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .5); color: var(--text-2); font: 500 11.5px/1.5 ui-monospace, Consolas, monospace; pointer-events: none; }
+.pl-panel { min-height: 0; overflow-y: auto; padding: 12px 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); scrollbar-width: thin; }
+.pl-panel h3 { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 8px; font: 700 11px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.pl-panel h3 .link-btn { font-size: 11px; letter-spacing: 0; text-transform: none; }
+.pl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pl-slider { display: grid; grid-template-columns: 112px minmax(0, 1fr) 54px; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; color: var(--text-2); }
+.pl-slider b { font: 600 11px/1 ui-monospace, Consolas, monospace; color: var(--text-3); text-align: right; }

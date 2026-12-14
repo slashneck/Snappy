@@ -150,3 +150,164 @@
 
 @media (max-width: 880px) { .wd { grid-template-columns: 1fr; } .wr-stage { min-height: 320px; } }
 @media (prefers-reduced-motion: reduce) { .wr-body.wr-twirl, .wr-body.wr-land, .wr-sparks i, .nope { animation: none; } }
+
+/* ---------- the switch that makes it cute ---------- */
+.wr-cute { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px; border-radius: 99px; color: var(--text-2); font: 600 13px/1 var(--font); cursor: pointer; transition: color .15s; }
+.wr-cute:hover { color: var(--text); }
+.wr-cute i { position: relative; width: 38px; height: 22px; border-radius: 99px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-2); transition: background .2s; }
+.wr-cute i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-2); transition: translate .3s var(--spring), background .2s; }
+.wr-cute[aria-checked="true"] i { background: #e8617c; }
+.wr-cute[aria-checked="true"] i::after { translate: 16px 0; background: #fff; }
+/* her room spreads out from the switch (and the dark one comes back the same way) */
+html.wr-reveal::view-transition-old(root) { animation: none; }
+html.wr-reveal::view-transition-new(root) { mix-blend-mode: normal; animation: wr-reveal .75s cubic-bezier(.45, .05, .3, 1); }
+@keyframes wr-reveal { from { clip-path: circle(0 at var(--wx) var(--wy)); } to { clip-path: circle(150% at var(--wx) var(--wy)); } }
+
+/* ==========================================================================
+   Her room (the switch is on). It has colours of its own: warm paper, pink, and the colour of whatever she has on
+   (--look). Her lamp dims all of it.
+   ========================================================================== */
+@keyframes rm-fly { 0% { opacity: 1; transform: translate(-14px, 62px); } 50% { transform: translate(56px, 42px); } 100% { opacity: 1; transform: translate(136px, 54px); } }
+@keyframes rm-comet { 0% { opacity: 0; transform: translate(110px, 18px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, 66px); } }
+@keyframes rm-sway { 25% { transform: rotate(-6deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+@keyframes rm-water { 0% { opacity: 0; transform: translateY(-14px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(44px); } }
+@keyframes rm-pull { 40% { transform: translateY(7px); } }
+@keyframes rm-twinkle { 50% { opacity: .65; } }
+#wardrobeView.cute {
+  --card: #fffdfa; --pink: #e8617c; --look: #ffd0c2; --mix: 42%;
+    --text: #35262e; --text-2: #6d5760; --text-3: #7d656e; --line: rgba(80, 40, 55, .1); --line-2: rgba(80, 40, 55, .2); --surface: #fdf0e6; --surface-2: #fffdfa; --surface-3: #fbe6dc;
+    --accent: #e8617c; --accent-hi: #f0738c; --on-accent: #fff; color: var(--text); color-scheme: light;
+    background: color-mix(in oklab, var(--look) 22%, #fdf1e7);
+  /* (undoing what the dark one does in the same places) */
+  .wr-spot, .wr-sparks { top: auto; }
+  .wr-wearing, .wr-note { margin: 0; }
+  .wr-tile:not(.rare)::after { display: none; }
+  &.dim { --card: #40323a; --mix: 24%;
+    --text: #fbeee6; --text-2: #d6bfc0; --text-3: #b39a9d; --line: rgba(255, 230, 220, .09); --line-2: rgba(255, 230, 220, .18); --surface: #3a2d34; --surface-2: #43353c; --surface-3: #523f48; color-scheme: dark;
+    background: color-mix(in oklab, var(--look) 8%, #2a1f25); }
+  .wr-panel { scrollbar-width: auto; scrollbar-color: auto; }
+  .wr-panel::-webkit-scrollbar { width: 10px; }
+  .wr-panel::-webkit-scrollbar-button { display: none; }
+  .wr-panel::-webkit-scrollbar-track { background: none; }
+  .wr-panel::-webkit-scrollbar-thumb { border-radius: 99px; border: 2px solid transparent; background: color-mix(in oklab, var(--pink) 45%, var(--surface-3)) padding-box; }
+  .btn.ghost:hover { background: var(--surface-3); }
+  /* ---------- her room: everything stands on the bottom edge, so it fits any height ---------- */
+  .wr-stage { container-type: size; position: relative; border-radius: var(--radius-lg); overflow: hidden; min-height: 380px; box-shadow: 0 10px 30px rgba(90, 40, 50, .14); }
+  .wr-room { --o: #3b2a33; position: absolute; inset: 0; }
+  .wr-room > * { position: absolute; }
+  .wr-room svg { display: block; width: 100%; height: 100%; stroke: none; overflow: visible; }
+  .wr-room button { transition: transform .25s var(--spring); }
+  .wr-room button:hover { transform: translateY(-2px) scale(1.02); }
+  .rm-wall { inset: 0 0 200px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .26) 0 18px, transparent 18px 36px), color-mix(in oklab, var(--look) 78%, #fff3ea); }
+  .rm-wall::after { content: ""; position: absolute; inset: auto 0 0; height: 13px; background: #fffaf4; border-block: 2.5px solid var(--o); }
+  .rm-floor { inset: auto 0 0; height: 200px; background: repeating-linear-gradient(180deg, transparent 0 38px, rgba(110, 60, 35, .2) 38px 40px), linear-gradient(180deg, #e2b084, #d59e70); }
+  .rm-rug { left: 50%; bottom: 92px; width: 84%; height: 88px; translate: -50% 0; border-radius: 50%; border: 3px solid var(--o);
+    background: radial-gradient(closest-side, #fff6ee 0 52%, var(--pink) 53% 62%, #fff6ee 63% 78%, color-mix(in oklab, var(--look) 70%, var(--pink)) 79%); }
+  .wr-room .rm-lights { top: 0; left: 0; height: auto; pointer-events: none; }
+  .rm-wire { fill: none; stroke: var(--o); stroke-width: 2.2; }
+  .rm-bulb { fill: #ffe9a8; stroke: var(--o); stroke-width: 2; }
+  .rm-window { left: 24px; top: 58px; width: 124px; height: 145px; }
+  .rm-sky { fill: #a9dcf7; }
+  .rm-sun { fill: #ffdf6b; }
+  .rm-cloud { fill: #fff; }
+  .rm-hill { fill: #9fd38d; }
+  [data-sky="dusk"] .rm-sky { fill: #ffbf9b; }
+  [data-sky="dusk"] .rm-sun { fill: #ff8f6b; }
+  [data-sky="dusk"] .rm-hill { fill: #a98fb5; }
+  [data-sky="dusk"] .rm-cloud { fill: #ffe3d6; }
+  [data-sky="night"] .rm-sky, .rm-moon { fill: #2f3b6e; }
+  [data-sky="night"] .rm-sun { fill: #fff0b8; }
+  [data-sky="night"] .rm-hill { fill: #25305a; }
+  .rm-star { fill: #fff6cf; }
+  .rm-frame { fill: none; stroke: #fffaf4; stroke-width: 6; }
+  .rm-frame.out { stroke: var(--o); stroke-width: 11; }
+  .rm-sill { fill: #fffaf4; stroke: var(--o); stroke-width: 2.5; }
+  .rm-flyby { opacity: 0; }
+  .rm-bird { fill: none; stroke: var(--o); stroke-width: 3; }
+  .rm-comet { stroke: #fff6cf; stroke-width: 3; }
+  .rm-window.fly .rm-flyby { animation: rm-fly 1.7s linear; }
+  [data-sky="night"] .rm-window.fly .rm-flyby { animation: rm-comet 1s ease-in; }
+  .rm-photo { right: 24px; top: 66px; width: 136px; height: 84px; border-radius: 5px; border: 7px solid #fffaf4; outline: 2.5px solid var(--o); background: #ffe9e2; overflow: hidden;
+    display: grid; place-items: center; rotate: 2deg; box-shadow: 3px 6px 0 rgba(59, 42, 51, .18); }
+  .rm-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .wr-room .rm-photo.bare svg { width: 34px; height: 34px; }
+  .rm-photo.bare path { fill: #f7b3c0; stroke: var(--pink); stroke-width: 2.5; stroke-dasharray: 4 4; }
+  .wr-room .rm-shelf { right: 20px; top: 178px; width: 146px; height: 67px; }
+  .rm-shelf path, .rm-shelf circle { stroke: var(--o); stroke-width: 2.6; stroke-linejoin: round; }
+  .rm-plant { left: 10px; bottom: 150px; width: 92px; height: 129px; }
+  .rm-leaf, .rm-pot, .rm-petal, .rm-heart, .rm-pole, .rm-foot, .rm-shade, .rm-cord, .rm-knob { stroke: var(--o); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
+  .rm-leaf { fill: #7cc27a; }
+  .rm-leaf.b { fill: #96d48d; }
+  .rm-pot { fill: #f08a6c; }
+  .rm-petal { fill: #ffb3c6; stroke-width: 2; }
+  .rm-heart { fill: #ffd15c; stroke-width: 2; }
+  .rm-sway { transform-origin: 50px 92px; }
+  .rm-plant:is(.wiggle, :hover) .rm-sway { animation: rm-sway .7s ease-in-out; }
+  .rm-plant.water::before { content: ""; position: absolute; left: 34px; top: -26px; width: 26px; height: 60px; background: radial-gradient(circle at 6px 6px, #7cc4f5 4px, transparent 4.6px) 0 0 / 13px 16px; animation: rm-water .8s ease-in both; }
+  .rm-lamp { right: 12px; bottom: 142px; width: 84px; height: 210px; }
+  .rm-pole, .rm-cord { fill: none; stroke-width: 5; }
+  .rm-cord { stroke-width: 2; }
+  .rm-foot { fill: #8b6a78; }
+  .rm-knob { fill: var(--pink); stroke-width: 2; }
+  .rm-shade { fill: #ffe08a; transition: fill .3s; }
+  .rm-light { position: absolute; left: 50%; top: 18%; width: 340px; height: 340px; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255, 238, 170, .55), rgba(255, 238, 170, 0)); transition: opacity .35s; }
+  .rm-lamp.pulled :is(.rm-cord, .rm-knob) { animation: rm-pull .35s; }
+  /* the light's off: evening colours, and the little lights on their string come on */
+  &.dim .rm-light { opacity: 0; }
+  &.dim .rm-shade { fill: #a58d72; }
+  &.dim .wr-room::after { content: ""; position: absolute; inset: 0; background: rgba(48, 28, 62, .52); pointer-events: none; }
+  &.dim .rm-lights { z-index: 1; }
+  &.dim .rm-bulb { fill: #ffe08a; filter: drop-shadow(0 0 7px #ffcf6b) drop-shadow(0 0 16px rgba(255, 190, 90, .8)); animation: rm-twinkle 2.6s calc(var(--i) * -.55s) ease-in-out infinite; }
+  @container (max-height: 610px) { .wr-room .rm-shelf { display: none; } .rm-window { width: 100px; height: 117px; } }
+  /* where she stands (she's drawn in .wr-snappy, a fixed box that follows this spot) */
+  .wr-spot { position: absolute; left: 50%; bottom: 122px; width: min(226px, 60%); aspect-ratio: 1; translate: -50% 0; }
+  .wr-shadow { position: absolute; left: 50%; bottom: 2%; width: 86%; height: 12%; translate: -50% 0; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(59, 30, 30, .4), rgba(59, 30, 30, 0)); }
+  /* what she has on, on a little name card */
+  .wr-caption { position: absolute; left: 14px; right: 14px; bottom: 14px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 10px; padding: 10px 14px 11px; border-radius: 12px;
+    background: var(--card); box-shadow: 0 0 0 2.5px #3b2a33; }
+  .wr-rarity { grid-column: 2; grid-row: 1 / 3; padding: 5px 9px; border-radius: 99px; background: color-mix(in oklab, var(--look) 60%, var(--card)); color: var(--text);
+    font: 800 10px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; }
+  .wr-stage.rare .wr-rarity { background: #8f63e0; color: #fff; }
+  .wr-wearing { grid-column: 1; font: 800 18px/1.2 var(--font-display); color: var(--text); }
+  .wr-note { grid-column: 1; font-size: 12.5px; color: var(--text-3); }
+  .wr-sparks { position: absolute; left: 50%; bottom: 235px; width: 0; height: 0; pointer-events: none; }
+  .wr-sparks i { position: absolute; width: 11px; height: 11px; margin: -5.5px; background: #ffd15c; opacity: 0;
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: wr-spark .85s ease-out forwards; }
+  .wr-sparks i:nth-child(2n) { background: var(--pink); }
+  .wr-stage.rare .wr-sparks i:nth-child(2n) { background: #8f63e0; }
+  .wr-tab.on { background: var(--pink); color: #fff; }
+  .wr-panel { flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; padding: 2px 8px 2px 2px; }
+  /* a tile: her in it, its name, and its own colour (a strip along the bottom for the rare ones) */
+  .wr-tile { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px 12px; border: 0; border-radius: 14px; overflow: hidden;
+    background: color-mix(in oklab, var(--look) var(--mix), var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--look) 70%, var(--line-2)); color: var(--text); cursor: pointer;
+    transition: box-shadow .15s, background .15s, transform .25s var(--spring); }
+  .wr-tile.rare::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #8f63e0; }
+  .wr-tile:hover { transform: translateY(-2px); background: color-mix(in oklab, var(--look) calc(var(--mix) + 16%), var(--card)); }
+  .wr-tile.on { box-shadow: inset 0 0 0 2.5px var(--pink); }
+  .wr-tile.rare.on { box-shadow: inset 0 0 0 2.5px #8f63e0; }
+  .wr-tile:not(.locked):hover .wr-pic { transform: translateY(-3px) rotate(-3deg) scale(1.05); }
+  .wr-tile.rare .wr-name { color: color-mix(in oklab, #8f63e0 70%, var(--text)); }
+  .wr-on { position: absolute; top: 7px; right: 7px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--pink); }
+  .wr-on svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .wr-tile.rare .wr-on { background: #8f63e0; }
+  .wr-today { position: absolute; top: 7px; right: 7px; padding: 2px 7px; border-radius: 99px; background: var(--pink); color: #fff; font: 800 9.5px/1.4 var(--font); letter-spacing: .04em; text-transform: uppercase; }
+  .wr-tile.rare .wr-today { background: #8f63e0; }
+  /* still to find: her shape in it, in the colour it will have, with a little question mark; a secret one is a present */
+  .wr-tile.locked { cursor: help; background: color-mix(in oklab, var(--look) 34%, var(--card)); box-shadow: none; outline: 2px dashed color-mix(in oklab, var(--look) 70%, var(--text-3)); outline-offset: -2px; }
+  .wr-tile.locked::after { display: none; }
+  .wr-tile.locked .wr-pic { filter: brightness(0) opacity(.13); }
+  &.dim .wr-tile.locked .wr-pic { filter: brightness(0) invert(1) opacity(.2); }
+  .wr-q { position: absolute; left: 50%; top: 42px; width: 26px; height: 26px; translate: -50% 0; display: grid; place-items: center; border-radius: 50%; background: var(--card); color: var(--pink); font: 800 15px/1 var(--font-display); }
+  .wr-box { width: 82px; height: 82px; stroke: #3b2a33; stroke-width: 2.6; fill: #cdb5f5; transition: transform .25s var(--spring); }
+  .wr-box .wr-ribbon { fill: #ffd15c; }
+  .wr-tile.locked:hover .wr-box { transform: rotate(-5deg) scale(1.06); }
+  .wr-found { flex: 1; max-width: 220px; height: 8px; border-radius: 99px; background: color-mix(in oklab, var(--pink) 20%, var(--card)); overflow: hidden; }
+  .wr-found i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: var(--pink); }
+  .wr-card.on { box-shadow: inset 0 0 0 2.5px var(--pink); }
+  /* (the app's own colours in there, whatever her room looks like) */
+  .wr-af:not(.wr-af-locked) { --text: #f4f4f4; --text-2: #a3a3a3; --text-3: #6b6b6b; --line: rgba(255, 255, 255, .07); --surface-2: #191919; --surface-3: #242424; color: #f4f4f4; color-scheme: dark; }
+  .wr-af-locked { background: var(--surface-3); }
+}
+@media (prefers-reduced-motion: reduce) { .wr-room *, html.wr-reveal::view-transition-new(root) { animation: none !important; } }

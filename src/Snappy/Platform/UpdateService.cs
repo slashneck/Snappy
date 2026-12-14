@@ -61,6 +61,7 @@ public sealed class UpdateService : IDisposable
     /// <summary>Checks now. With <paramref name="download"/>, a new version is also downloaded when this copy can update itself.</summary>
     public async Task CheckAsync(bool download)
     {
+        if (AppPaths.IsIsolatedTestRun) { Set("latest"); return; } // a test copy is never replaced by a release
         if (!await _gate.WaitAsync(0)) return; // already running
         try
         {

@@ -319,6 +319,18 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .stage.screens-side video#video, .stage.screens-side .screen-pane { inset: auto; border-radius: 6px; }
 .stage .screen-pane.waiting video { opacity: .35; }
 .screens-switch button { white-space: nowrap; }
+/* (a narrow window: the save buttons go on a line of their own) */
+.controls { flex-wrap: wrap; row-gap: 8px; }
+.save-group { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* save it with only one of its screens: a tick, and then which one */
+.only-screen { display: flex; align-items: center; gap: 8px; }
+.only-screen[hidden] { display: none; }
+.only-tick { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 4px; font-size: 13px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.only-tick:hover { color: var(--text); }
+.only-tick input { appearance: none; width: 17px; height: 17px; margin: 0; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--text-3); display: grid; place-items: center; cursor: pointer; transition: background .12s, box-shadow .12s; }
+.only-tick input:checked { background: #f4f4f4; box-shadow: none; }
+.only-tick input:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid #0a0a0a; border-width: 0 2.2px 2.2px 0; rotate: 45deg; }
+.only-screen .segmented button { height: 26px; padding: 0 9px; font-size: 12.5px; white-space: nowrap; }
 .stage-busy {
   position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: rgba(10, 10, 14, 0.78); animation: fadeIn .2s ease;
@@ -409,6 +421,16 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .menu-label { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
 .modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5, 5, 8, 0.55); backdrop-filter: blur(4px); animation: fadeIn .15s; }
 .modal { width: min(420px, calc(100vw - 40px)); padding: 22px; border-radius: var(--radius-lg); background: #141414; box-shadow: var(--shadow), inset 0 0 0 1px var(--line-2); }
+/* (Snappy looking over the top edge of it, see feelings.js) */
+.modal-backdrop > .modal { position: relative; z-index: 1; }
+.modal-peek { position: absolute; width: 104px; height: 104px; animation: modal-peek .5s .12s var(--spring, ease-out) both; }
+.modal-peek-her.mascot { width: 100%; height: 100%; }
+.modal-peek-say { position: absolute; right: 100px; top: 14px; width: max-content; max-width: 220px; padding: 9px 13px; border-radius: 13px; background: #f4f4f4; color: #0a0a0a;
+  font: 600 13px/1.35 var(--font); box-shadow: var(--shadow); opacity: 0; scale: .8; transform-origin: 100% 60%; transition: opacity .15s, scale .28s var(--spring, ease-out); }
+.modal-peek-say::after { content: ""; position: absolute; right: -5px; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 2px; background: inherit; rotate: 45deg; }
+.modal-peek-say.in { opacity: 1; scale: 1; }
+.modal-peek-say.as-program { background: #0f1a20; color: #bfeeff; font: 500 12.5px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+@keyframes modal-peek { from { transform: translateY(80px); } to { transform: none; } }
 .modal h3 { margin: 0 0 6px; font: 700 17px/1.3 var(--font-display); }
 .modal p { margin: 0 0 16px; color: var(--text-2); }
 .modal .text-input { margin-bottom: 16px; }

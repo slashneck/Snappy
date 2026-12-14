@@ -8,4 +8,10 @@ dist/
 ffmpeg/
 
 drafts/
+
+# The dev copy with its own settings and clips, and the tools in it: none of this ships
+src/Snappy/wwwroot/dev/
+tools/dev-copy.ps1
+Snappy Dev/
+Snappy Dev.lnk
 HANDOFF.md

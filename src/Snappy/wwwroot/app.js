@@ -121,7 +121,7 @@ function softRemove(el) {
   setTimeout(() => el.remove(), 170);
 }
 
-function modal({ title, text = '', input = null, ok = 'OK', danger = false }) {
+function modal({ title, text = '', input = null, ok = 'OK', danger = false, perch = true }) {
   return new Promise((resolve) => {
     const root = $('#modal'), inp = $('#modalInput'), okBtn = $('#modalOk'), cancelBtn = $('#modalCancel');
     $('#modalTitle').textContent = title;
@@ -132,6 +132,7 @@ function modal({ title, text = '', input = null, ok = 'OK', danger = false }) {
     okBtn.textContent = ok;
     okBtn.className = danger ? 'btn danger' : 'btn';
     softShow(root);
+    if (perch) Feel.perch(root);
     setTimeout(() => (input !== null ? (inp.focus(), inp.select()) : okBtn.focus()), 0);
     const finish = (confirmed) => {
       softHide(root);
@@ -222,10 +223,11 @@ const importState = { scan: null, running: false };
 function importDialog(html) {
   $('#importBody').innerHTML = html;
   softShow($('#importDialog'));
+  Feel.perch($('#importDialog'));
 }
 
 async function startImport() {
-  if (importState.running) { softShow($('#importDialog')); return; }
+  if (importState.running) { softShow($('#importDialog')); Feel.perch($('#importDialog')); return; }
   let folder;
   try { folder = await snappy.call('import.pickFolder'); } catch (err) { toast({ kind: 'error', title: 'Couldn’t open the folder picker', sub: err.message }); return; }
   if (!folder) return;
@@ -292,7 +294,7 @@ function finishImport(r) {
   });
   if (r.imported && !r.cancelled) {
     Mascot.flash('happy');
-    Speech.say(`{shine}${r.imported} clip${r.imported === 1 ? '' : 's'} moved in! {love}Welcome to the family.`, { kind: 'news' });
+    Speech.say(Talk.V(`{shine}${r.imported} clip${r.imported === 1 ? '' : 's'} moved in! {love}Welcome to the family.`, `${r.imported} clip${r.imported === 1 ? '' : 's'} imported. {flat}They have been told the rules.`), { kind: 'news' });
   }
 }
 
@@ -341,7 +343,7 @@ function markActiveNav() {
   $$('.nav-item').forEach((b) => {
     const active = b.dataset.view
       ? state.view === b.dataset.view
-      : !['settings', 'studio', 'wardrobe', 'vedit'].includes(state.view) && b.dataset.folder === state.folder;
+      : !['settings', 'studio', 'wardrobe', 'vedit', 'play'].includes(state.view) && b.dataset.folder === state.folder;
     b.classList.toggle('active', active);
   });
 }
@@ -452,6 +454,7 @@ function startPreview(card) {
   card.querySelector('.card-thumb').insertBefore(v, card.querySelector('.card-play'));
   card.classList.add('previewing');
   v.play().catch(() => {});
+  Feel.peek(card);
 }
 function stopPreview() {
   clearTimeout(hoverTimer);
@@ -460,6 +463,7 @@ function stopPreview() {
   if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
   hoverCard.classList.remove('previewing');
   hoverCard = null;
+  Feel.peek(null);
 }
 
 // ----- selection -----
@@ -561,6 +565,7 @@ async function setFavorite(ids, favorite) {
   try {
     for (const id of ids) await snappy.call('clip.favorite', { id, favorite });
     await refreshLibrary();
+    Feel.favorite(favorite);
   } catch (err) {
     toast({ kind: 'error', title: 'Couldn’t update favorites', sub: err.message });
   }
@@ -601,7 +606,11 @@ function jumpMarker(direction) {
 async function renameClip(clip) {
   const title = await modal({ title: 'Rename clip', input: clip.title, ok: 'Rename' });
   if (!title || title === clip.title) return;
-  try { await snappy.call('clip.rename', { id: clip.id, title }); await refreshLibrary(); }
+  try {
+    await snappy.call('clip.rename', { id: clip.id, title });
+    await refreshLibrary();
+    if (Math.random() < 0.3) Visits.come('named', { delay: 900 });
+  }
   catch (err) { toast({ kind: 'error', title: "Couldn't rename", sub: err.message }); }
 }
 
@@ -615,13 +624,17 @@ async function copyClip(clip) {
 async function deleteClips(ids) {
   const one = ids.length === 1;
   const forGood = ids.filter((id) => byId(id)?.deletesForGood).length;
-  const ok = await modal({
+  const clips = ids.map(byId);
+  const asking = modal({
     title: one ? 'Delete this clip?' : `Delete ${ids.length} clips?`,
     text: forGood
       ? `${forGood === ids.length ? (one ? 'It’s' : 'They’re') : `${forGood} of them are`} on a drive without a Recycle Bin, so ${forGood === 1 ? 'it' : 'they'} can’t be restored afterwards.`
-      : 'They go to the Recycle Bin, so you can still restore them.',
-    ok: forGood ? 'Delete for good' : 'Delete', danger: true,
+      : one ? 'It goes to the Recycle Bin, so you can still restore it.' : 'They go to the Recycle Bin, so you can still restore them.',
+    ok: forGood ? 'Delete for good' : 'Delete', danger: true, perch: false,
   });
+  Feel.deleteAsked(clips);
+  const ok = await asking;
+  Feel.deleteAnswered(ok, clips);
   if (!ok) return;
   const wasCurrent = state.current && ids.includes(state.current.id);
   if (wasCurrent) releaseVideo();
@@ -679,6 +692,8 @@ function showView(name) {
   $('#studioView').hidden = name !== 'studio';
   $('#wardrobeView').hidden = name !== 'wardrobe';
   $('#veditView').hidden = name !== 'vedit';
+  $('#playView').hidden = name !== 'play';
+  if (previous === 'play' && name !== 'play') window.Play?.leave();
   if (previous === 'vedit' && name !== 'vedit') window.VEdit?.leave();
   if (previous === 'studio' && name !== 'studio') window.Studio?.leave();
   if (previous === 'wardrobe' && name !== 'wardrobe') window.Wardrobe?.close(null);
@@ -711,8 +726,11 @@ function openClip(clip, { autoplay = true } = {}) {
   updateTrimUI();
   renderTime();
   window.Editor?.open(clip);
-  if (!Tour.seen('clip')) setTimeout(() => { if (state.current === clip && state.view === 'player') Tour.offer('clip'); }, 1300);
+  // (the clip tour first, and the first clip with several screens has a little one of its own)
+  const show = !Tour.seen('clip') ? 'clip' : window.Screens?.separate(clip).length > 1 && !Tour.seen('screens') ? 'screens' : null;
+  if (show) setTimeout(() => { if (state.current === clip && state.view === 'player') Tour.offer(show); }, 1300);
   Talk.clipOpened(clip);
+  Feel.opened(clip);
 }
 
 function loadVideo(url, at, autoplay) {
@@ -745,6 +763,7 @@ function closePlayer(render = true) {
   state.current = null;
   showView('library');
   if (render) renderGrid();
+  Feel.closed();
 }
 
 function renderClipMeta() {
@@ -832,8 +851,8 @@ function updateTrimUI() {
   $('#trimLength').textContent = fmtTime(end - start);
   const canSave = (touched || !!window.Editor?.hasEdits()) && !state.busy;
   $('#saveTrimBtn').disabled = !canSave;
-  // (another screen, or all of them, can only be saved as a new clip)
-  $('#replaceTrimBtn').disabled = !canSave || !!window.Editor?.state.screen;
+  // (all of them in one picture can only be saved as a new clip)
+  $('#replaceTrimBtn').disabled = !canSave || window.Editor?.state.screen === 'all';
   $('#editTabs [data-tab="trim"]')?.classList.toggle('edited', touched);
 }
 
@@ -1128,6 +1147,7 @@ function renderSettings() {
       ${Notes.versions().length ? row('Patch notes', 'Everything that changed, version by version, the way Snappy tells it.',
         `<select class="select" data-notes-version>${opt('', 'Pick a version', '')}${Notes.versions().map((v) => opt(v, `Snappy ${v}`, '')).join('')}</select>`) : ''}
       ${s.developerMode || Terminal.found() ? row('Developer mode', 'Opens up the terminal next to the arcade.', toggle('developerMode', !!s.developerMode)) : ''}
+      ${s.developerMode ? row('Playground', 'Every move, mood and expression of hers, to try out live.', '<button class="btn ghost" data-action="playground">Open</button>') : ''}
       ${row('Source code', 'Snappy is free software under the GPL 3.0 license.', '<button class="btn ghost" data-action="openGithub">Open GitHub</button>')}
       ${row('Licenses and credits', 'The projects Snappy is built with.', '<button class="btn ghost" data-action="licenses">View</button>')}
       ${row('Log file', 'Handy when reporting a problem.', '<button class="btn ghost" data-action="openLog">Open</button>')}
@@ -1318,7 +1338,7 @@ function bind() {
     const ids = JSON.parse(e.dataTransfer.getData('application/x-snappy-clips') || '[]');
     if (item.dataset.folder === 'fav') { setFavorite(ids, true); return; }
     const moving = ids.filter((id) => byId(id)?.folder !== item.dataset.folder);
-    if (moving.length) moveClips(moving, item.dataset.folder);
+    if (moving.length) { Feel.dropped(); moveClips(moving, item.dataset.folder); }
   });
   // Never let files dropped from Explorer navigate the window away.
   document.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('application/x-snappy-clips')) e.preventDefault(); });
@@ -1380,7 +1400,7 @@ function bind() {
   grid.addEventListener('dragend', () => $$('.card.dragging').forEach((c) => c.classList.remove('dragging')));
 
   // Toolbar
-  $('#searchInput').addEventListener('input', debounce((e) => { state.search = e.target.value; renderGrid(); }, 120));
+  $('#searchInput').addEventListener('input', debounce((e) => { state.search = e.target.value; renderGrid(); Feel.searched($('#emptyState').hidden); }, 120));
   $('#sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; renderGrid(); });
   $('#selectModeBtn').addEventListener('click', () => setSelecting(true));
   $('#importBtn').addEventListener('click', startImport);
@@ -1698,7 +1718,7 @@ function bind() {
       Tour.start('settings');
     } else if (action === 'tourClip') {
       const newest = [...(state.library?.clips || [])].sort((a, b) => b.date - a.date)[0];
-      if (!newest) { Speech.say("{worried}We need a clip first! {shine}Press your hotkey and I'll make one.", { kind: 'news', interrupt: true }); return; }
+      if (!newest) { Speech.say(Talk.V("{worried}We need a clip first! {shine}Press your hotkey and I'll make one.", '{flat}There are no clips. {pause}You have to press the key. {pause}That is your part.'), { kind: 'news', interrupt: true }); return; }
       openClip(newest, { autoplay: false });
       setTimeout(() => Tour.start('clip'), 900);
     } else if (action === 'openLog') {

@@ -69,8 +69,16 @@ public sealed class LibraryWindow : Form
         _library = new LibraryService(recorder.Settings.ClipsFolder, recorder.Settings.ExtraClipFolders);
         _projects = new ProjectStore(() => _library.Root);
 
-        Text = "Snappy";
+        Text = !AppPaths.IsIsolatedTestRun ? "Snappy" : Environment.GetEnvironmentVariable("SNAPPY_DATA_DIR") is { Length: > 0 } ? "Automatic test, please ignore" : "Snappy Dev";
         if (icon != null) Icon = icon;
+        // the page stops her animations while the window is minimized (closed, there is no page at all)
+        Resize += (_, _) =>
+        {
+            bool minimized = WindowState == FormWindowState.Minimized;
+            if (minimized == _minimized) return;
+            _minimized = minimized;
+            PostEvent("windowMinimized", minimized);
+        };
         BackColor = Color.FromArgb(10, 10, 10);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(960, 640);
@@ -431,7 +439,15 @@ public sealed class LibraryWindow : Form
                 string clipId = Str("id");
                 string path = _library.ResolvePath(clipId);
                 var progress = new Progress<double>(v => PostEvent("exportProgress", new { id = clipId, progress = v }));
-                string output = await Task.Run(() => ShrinkExporter.ExportAsync(path, spec, Num("targetMb"), _recorder.Encoder, progress, _closing.Token));
+                double targetMb = Num("targetMb");
+                string output = await Task.Run(async () =>
+                {
+                    if (string.IsNullOrEmpty(spec.Screen)) return await ShrinkExporter.ExportAsync(path, spec, targetMb, _recorder.Encoder, progress, _closing.Token);
+                    // another screen of it, or all of them: that picture first, then the small copy of it
+                    string picture = await EditExporter.ExportAsync(path, spec with { Replace = false }, _recorder.Encoder, null, _closing.Token);
+                    try { return await ShrinkExporter.ExportAsync(picture, new EditSpec(0, 0, "fast", false, null, null), targetMb, _recorder.Encoder, progress, _closing.Token); }
+                    finally { try { File.Delete(picture); } catch { } }
+                });
                 ShellOps.CopyFileToClipboard(output);
                 return _library.RelativeId(output);
             }
@@ -469,6 +485,10 @@ public sealed class LibraryWindow : Form
                 // the switch-screen hotkey, pressed from the dev tools
                 await Task.Run(() => _recorder.SwitchScreen());
                 return _recorder.Settings.MonitorDeviceName;
+            case "dev.notes":
+                // the notes left in the dev tool, where they can be read without opening the app
+                await File.WriteAllTextAsync(Path.Combine(AppPaths.DataDir, "dev-notes.json"), Str("text"));
+                return true;
             case "dev.popup":
             {
                 // plays the corner pop-up right away, as if a clip were being saved from a game
@@ -993,6 +1013,7 @@ public sealed class LibraryWindow : Form
 
     private bool _fullscreen;
     private FormWindowState _restoreState;
+    private bool _minimized;
     private Rectangle _restoreBounds;
 
     /// <summary>Player fullscreen covers the whole monitor (including the taskbar), not just the window.</summary>
